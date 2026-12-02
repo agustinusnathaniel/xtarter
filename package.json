@@ -35,13 +35,13 @@
     "version-packages": "changeset version"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
-    "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.3",
+    "@biomejs/biome": "2.6.9",
+    "@changesets/changelog-github": "^2.0.0",
+    "@changesets/cli": "^3.1.0",
     "@types/node": "catalog:",
-    "all-contributors-cli": "^7.0.0",
+    "all-contributors-cli": "^7.0.4",
     "effect": "catalog:",
-    "turbo": "^2.11.10",
+    "turbo": "^2.11.13",
     "typescript": "catalog:",
     "ultracite": "catalog:",
     "vite": "catalog:",
