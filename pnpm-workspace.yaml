@@ -11,25 +11,25 @@ catalog:
   # TS 7 (native compiler) is latest, but astro check / @astrojs/check still
   # require the TS 6 programmatic API - pinned to newest 6.x until astro supports 7.
   typescript: ^6.0.3
-  "@types/node": ^26.6.6
+  "@types/node": ^26.6.11
   json5: ^2.2.3
   pathe: ^2.0.3
-  tinyexec: ^1.3.1
+  tinyexec: ^1.4.0
   nypm: ^0.6.12
   jsonc-parser: ^3.3.1
   magicast: ^0.5.5
   consola: ^3.4.2
   defu: ^6.1.7
-  vite-plus: 1.5.0
-  "@clack/prompts": ^1.8.1
+  vite-plus: 1.8.0
+  "@clack/prompts": ^1.9.0
   citty: ^0.2.2
   giget: ^3.3.1
-  effect: 4.1.2
+  effect: 4.1.7
   picocolors: ^1.1.1
   diff: ^9.0.0
   pkg-types: ^2.4.0
-  vite: npm:@voidzero-dev/vite-plus-core@1.5.0
-  ultracite: 8.3.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  ultracite: 8.3.2
 
 # Only resolve versions published at least a day ago (pnpm's default, made
 # explicit so a global override cannot loosen it for this repository).
