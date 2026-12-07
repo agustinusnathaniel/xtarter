@@ -57,7 +57,7 @@ Covered commands are `init`, `sync`, `diff`, `check`, `add`, `list`, `query`, `r
 `check` and `doctor` additionally run tooling diagnostics:
 
 - **Unsupported tools**: ESLint or Prettier, found from config files or dependencies, is reported as one warning naming the linting or formatting tasks xtarterize skips.
-- **Tool installation**: for each tool declared in `package.json` (Biome, ESLint, TypeScript, Commitlint, Knip), the tool's version command confirms it is installed.
+- **Tool installation**: for each tool declared in `package.json` (Biome, ESLint, Oxlint, Oxfmt, TypeScript, Commitlint, Knip), the tool's version command confirms it is installed.
 
 `check` runs the tools and configuration groups. `doctor` runs every group (environment, tools, project, and configuration), and `--verbose` adds a system group with host platform information. Checks report `pass`, `warn`, or `fail` with a message; a check that throws becomes a single failure entry, so one broken check never hides the others, and a failing diagnostic sets exit code `1`.
 
