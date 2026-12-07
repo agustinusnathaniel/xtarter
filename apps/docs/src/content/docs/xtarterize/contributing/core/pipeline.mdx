@@ -16,7 +16,7 @@ The profile contains:
 - Package manager and whether the project uses Vite+
 - Monorepo status, monorepo tool, and whether the current directory is the workspace root
 - Git and GitHub presence
-- Existing configuration files, such as Biome, ESLint, Prettier, tsconfig, Renovate, commitlint, knip, Vite config, and GitHub workflows
+- Existing configuration files, such as Biome, ESLint, Oxlint, Oxfmt, Prettier, tsconfig, Renovate, commitlint, knip, Vite config, and GitHub workflows
 
 Detection runs on every invocation; there is no profile cache. Each run inspects `package.json`, root config files, lockfiles, config directories, and ancestor markers, then computes a fresh profile. Signals come from two sources:
 
