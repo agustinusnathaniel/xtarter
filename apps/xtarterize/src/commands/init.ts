@@ -1,13 +1,15 @@
 import type { Task } from '@xtarterize/core';
 import { scoreTasks } from '@xtarterize/core';
-import type { Effect } from 'effect';
+import { Effect } from 'effect';
 
 import { cliCommand } from '@/commands/command.js';
 import type { RunCommandArgs } from '@/commands/run-command.js';
 import { runCommand } from '@/commands/run-command.js';
 import type { CliError, CliServices } from '@/runtime.js';
+import { reportCommandFailure } from '@/ui/reporter.js';
 import { sharedRunArgs } from '@/utils/args.js';
 import type { RuntimeContext } from '@/utils/runtime.js';
+import { resolveRuntimeContext } from '@/utils/runtime.js';
 
 interface ComposeArgs {
   compose?: string;
@@ -16,14 +18,24 @@ interface ComposeArgs {
 
 export type InitCommandArgs = ComposeArgs & RunCommandArgs;
 
-function composeThreshold(args: ComposeArgs): number {
-  if (!args.threshold) {
-    return 0.1;
+type ComposeThresholdResult = { error: string } | { threshold: number };
+
+function resolveComposeThreshold(args: ComposeArgs): ComposeThresholdResult {
+  if (args.threshold === undefined) {
+    return { threshold: 0.1 };
   }
-  return Math.min(
-    1,
-    Math.max(0, Number.parseFloat(String(args.threshold)) || 0.1)
-  );
+  const parsed = Number.parseFloat(String(args.threshold));
+  if (Number.isNaN(parsed)) {
+    return {
+      error: `Invalid --threshold "${args.threshold}": expected a number between 0 and 1`,
+    };
+  }
+  return { threshold: Math.min(1, Math.max(0, parsed)) };
+}
+
+function composeThreshold(args: ComposeArgs): number {
+  const resolved = resolveComposeThreshold(args);
+  return 'threshold' in resolved ? resolved.threshold : 0.1;
 }
 
 function orderTasksByCompose(
@@ -67,11 +79,25 @@ function orderTasksByCompose(
 export function initProgram(
   args: InitCommandArgs
 ): Effect.Effect<void, CliError, CliServices> {
-  return runCommand(args, {
-    actionableStatuses: ['new', 'patch', 'conflict'],
-    confirmMessage: 'How would you like to proceed?',
-    emptyMessage: 'Project is already fully conformant!',
-    orderTasks: (tasks, runtime) => orderTasksByCompose(tasks, args, runtime),
+  return Effect.gen(function* () {
+    if (args.compose && args.threshold !== undefined) {
+      const validated = resolveComposeThreshold(args);
+      if ('error' in validated) {
+        const jsonMode = resolveRuntimeContext(args).format === 'json';
+        yield* Effect.sync(() => {
+          reportCommandFailure(jsonMode, { error: validated.error }, () => {
+            console.error(validated.error);
+          });
+        });
+        return;
+      }
+    }
+    yield* runCommand(args, {
+      actionableStatuses: ['new', 'patch', 'conflict'],
+      confirmMessage: 'How would you like to proceed?',
+      emptyMessage: 'Project is already fully conformant!',
+      orderTasks: (tasks, runtime) => orderTasksByCompose(tasks, args, runtime),
+    });
   });
 }
 

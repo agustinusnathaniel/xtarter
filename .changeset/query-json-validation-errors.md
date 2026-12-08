@@ -3,3 +3,5 @@
 ---
 
 `query` now reports invalid `--limit` and `--threshold` values as a machine-readable `{"error","ok":false}` payload on stdout when `--json` is active, matching the `restore`/`undo` convention, instead of plain-text stderr with empty stdout.
+
+`init --compose` now reports a non-numeric `--threshold` the same way (`{"error","ok":false}` on stdout with `--json`, human stderr otherwise, exit 1). Numeric out-of-range values still clamp to 0-1, and `--threshold` without `--compose` stays ignored.
