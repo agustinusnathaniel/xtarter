@@ -32,7 +32,7 @@
     "up-interactive": "pnpm up -i -r",
     "up-latest": "pnpm up-interactive -L",
     "verify:shebangs": "node scripts/verify-shebangs.mts",
-    "version-packages": "changeset version"
+    "version-packages": "changeset version && biome format --write ."
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
