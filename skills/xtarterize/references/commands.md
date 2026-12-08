@@ -178,7 +178,7 @@ npx xtarterize doctor --json --verbose    # Add a System group (platform, CPU, R
 | ----------- | ------------------------------------------------------- |
 | `--verbose` | Show additional system information (platform, CPU, RAM) |
 
-Checks: environment (Node, Git), tools (Biome, ESLint, TypeScript, Commitlint, Knip when declared), project health (lockfile, tsconfig, README, .gitignore), and configuration conflicts (Biome + ESLint, Biome + Prettier, legacy ESLint config). Parse `diagnostics[].status` - any `"fail"` needs attention; `doctor` exits 1 on failures.
+Checks: environment (Node, Git), tools (Biome, ESLint, Oxlint, Oxfmt, TypeScript, Commitlint, Knip when declared), project health (lockfile, tsconfig, README, .gitignore), and configuration conflicts (Biome + ESLint, Biome + Prettier, legacy ESLint config). Parse `diagnostics[].status` - any `"fail"` needs attention; `doctor` exits 1 on failures.
 
 ---
 

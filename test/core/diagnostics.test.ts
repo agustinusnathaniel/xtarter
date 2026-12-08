@@ -28,6 +28,20 @@ const processRunner = processRunnerLayer((command) => {
       stdout: 'Version 5.3.0',
     });
   }
+  if (command === 'oxlint') {
+    return Effect.succeed({
+      exitCode: 0,
+      stderr: '',
+      stdout: 'oxlint version 1.0.0',
+    });
+  }
+  if (command === 'oxfmt') {
+    return Effect.succeed({
+      exitCode: 0,
+      stderr: '',
+      stdout: 'oxfmt version 1.0.0',
+    });
+  }
   return Effect.fail(
     new ProcessError({ message: `Command "${command}" not found` })
   );
@@ -94,6 +108,23 @@ describe('runDiagnostics tools group', () => {
     // TypeScript is in devDependencies
     const tsCheck = checks.find((c) => c.name.includes('TypeScript'));
     expect(tsCheck).toBeDefined();
+  });
+
+  test('reports Oxlint and Oxfmt installation when declared (Vite+ lint stack is otherwise unchecked)', async () => {
+    await withTempDir('xtarterize-oxlint-', async (tmpDir) => {
+      await createConflictPkg(
+        tmpDir,
+        {},
+        { oxfmt: '^1.0.0', oxlint: '^1.0.0', typescript: '^5.0.0' }
+      );
+      const checks = await checksFor(tmpDir, 'tools');
+      const oxlintCheck = checks.find((c) => c.name === 'Oxlint installation');
+      const oxfmtCheck = checks.find((c) => c.name === 'Oxfmt installation');
+      expect(oxlintCheck).toBeDefined();
+      expect(oxlintCheck?.status).toBe('pass');
+      expect(oxfmtCheck).toBeDefined();
+      expect(oxfmtCheck?.status).toBe('pass');
+    });
   });
 });
 

@@ -221,6 +221,8 @@ function runToolInstallationChecks(
     const toolsToCheck: Array<{ name: string; dep: string; cmd: string }> = [
       { cmd: 'biome', dep: '@biomejs/biome', name: 'Biome' },
       { cmd: 'eslint', dep: 'eslint', name: 'ESLint' },
+      { cmd: 'oxlint', dep: 'oxlint', name: 'Oxlint' },
+      { cmd: 'oxfmt', dep: 'oxfmt', name: 'Oxfmt' },
       { cmd: 'tsc', dep: 'typescript', name: 'TypeScript' },
       { cmd: 'commitlint', dep: '@commitlint/cli', name: 'Commitlint' },
       { cmd: 'knip', dep: 'knip', name: 'Knip' },
