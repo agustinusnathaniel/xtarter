@@ -12,6 +12,7 @@ import type { CommandSession } from '@/session.js';
 import { openSession } from '@/session.js';
 import { formatQueryResult } from '@/ui/json-formatter.js';
 import { displayQueryResults } from '@/ui/query-display.js';
+import { reportCommandFailure } from '@/ui/reporter.js';
 import { cwdArg, jsonArg } from '@/utils/args.js';
 
 interface QueryLimits {
@@ -19,18 +20,19 @@ interface QueryLimits {
   threshold: number;
 }
 
+type QueryLimitsResult = { error: string } | { limits: QueryLimits };
+
 function resolveQueryLimits(args: {
   limit?: string;
   threshold?: string;
-}): QueryLimits | null {
+}): QueryLimitsResult {
   let limit = 20;
   if (args.limit !== undefined) {
     const parsed = Number.parseInt(String(args.limit), 10);
     if (Number.isNaN(parsed) || parsed < 1) {
-      console.error(
-        `Invalid --limit "${args.limit}": expected a positive integer`
-      );
-      return null;
+      return {
+        error: `Invalid --limit "${args.limit}": expected a positive integer`,
+      };
     }
     limit = parsed;
   }
@@ -39,15 +41,14 @@ function resolveQueryLimits(args: {
   if (args.threshold !== undefined) {
     const parsed = Number.parseFloat(String(args.threshold));
     if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) {
-      console.error(
-        `Invalid --threshold "${args.threshold}": expected a number between 0 and 1`
-      );
-      return null;
+      return {
+        error: `Invalid --threshold "${args.threshold}": expected a number between 0 and 1`,
+      };
     }
     threshold = parsed;
   }
 
-  return { limit, threshold };
+  return { limits: { limit, threshold } };
 }
 
 async function resolveMatchedStatuses(options: {
@@ -102,11 +103,18 @@ export const queryCommand = cliCommand({
     }
     const ctx = session.runtime;
 
-    const limits = resolveQueryLimits(args);
-    if (!limits) {
-      process.exitCode = 1;
+    const validated = resolveQueryLimits(args);
+    if ('error' in validated) {
+      reportCommandFailure(
+        ctx.format === 'json',
+        { error: validated.error },
+        () => {
+          console.error(validated.error);
+        }
+      );
       return;
     }
+    const limits = validated.limits;
 
     const queryStr = String(args.query);
     const results = scoreTasks(session.allTasks, queryStr, {
