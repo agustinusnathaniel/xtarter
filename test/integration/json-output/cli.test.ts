@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noExcessiveLinesPerFile: cli JSON-output journey pins query/init validation in one file matching existing harness; split deferred.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -11,7 +12,7 @@ import { runCli } from '@test/helpers/run.js';
 import { withTempDir } from '@test/helpers/temp.js';
 import { checkCommand } from '@xtarterize/app/commands/check.js';
 import { diffCommand } from '@xtarterize/app/commands/diff.js';
-import { initProgram } from '@xtarterize/app/commands/init.js';
+import { initCommand, initProgram } from '@xtarterize/app/commands/init.js';
 import { listCommand } from '@xtarterize/app/commands/list.js';
 import { queryCommand } from '@xtarterize/app/commands/query.js';
 import type { PrompterShape } from '@xtarterize/app/ui/prompter.js';
@@ -19,6 +20,8 @@ import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 const CONFORMANCE_SUMMARY_REGEX = /conformant|Conformance audit/u;
+const INVALID_QUERY_LIMIT_REGEX = /Invalid --limit/u;
+const INVALID_QUERY_THRESHOLD_REGEX = /Invalid --threshold/u;
 
 const PROJECT_FILES: ProjectFileMap = {
   'package.json': {
@@ -49,6 +52,22 @@ async function runQueryJson(args: {
   return (await captureJson(async () => {
     await queryCommand.run?.({ args: { ...args, json: true } } as never);
   })) as QueryJson;
+}
+
+interface QueryErrorJson {
+  error: string;
+  ok: boolean;
+}
+
+async function captureQueryJsonError(args: {
+  cwd: string;
+  limit?: string;
+  query: string;
+  threshold?: string;
+}): Promise<QueryErrorJson> {
+  return (await captureJson(async () => {
+    await queryCommand.run?.({ args: { ...args, json: true } } as never);
+  })) as QueryErrorJson;
 }
 
 describe('cli json output', () => {
@@ -408,6 +427,207 @@ describe('query command json output', () => {
         for (const result of filtered.results) {
           expect(result.relevance).toBeGreaterThan(0.5);
         }
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+});
+
+describe('query command json validation', () => {
+  test('query --json with invalid limit emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = await captureQueryJsonError({
+          cwd,
+          limit: '0',
+          query: 'ci with linting',
+        });
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(INVALID_QUERY_LIMIT_REGEX);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('query --json with invalid threshold emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = await captureQueryJsonError({
+          cwd,
+          query: 'ci with linting',
+          threshold: '2',
+        });
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(INVALID_QUERY_THRESHOLD_REGEX);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('query with invalid limit keeps the human message in terminal mode', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        await queryCommand.run?.({
+          args: { cwd, limit: '0', query: 'ci with linting' },
+        } as never);
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(String(errorSpy.mock.calls[0]?.[0])).toMatch(
+          INVALID_QUERY_LIMIT_REGEX
+        );
+        expect(process.exitCode).toBe(1);
+      } finally {
+        errorSpy.mockRestore();
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+});
+
+describe('init --compose threshold json validation', () => {
+  test('init --json with invalid threshold and --compose emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await initCommand.run?.({
+            args: {
+              compose: 'ci with linting',
+              cwd,
+              json: true,
+              threshold: 'abc',
+            },
+          } as never);
+        })) as { error: string; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(INVALID_QUERY_THRESHOLD_REGEX);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('init --json with out-of-range threshold and --compose emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await initCommand.run?.({
+            args: {
+              compose: 'ci with linting',
+              cwd,
+              json: true,
+              threshold: '2',
+            },
+          } as never);
+        })) as { error: string; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(INVALID_QUERY_THRESHOLD_REGEX);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('init --json with empty threshold and --compose emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await initCommand.run?.({
+            args: {
+              compose: 'ci with linting',
+              cwd,
+              json: true,
+              threshold: '',
+            },
+          } as never);
+        })) as { error: string; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(INVALID_QUERY_THRESHOLD_REGEX);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+});
+
+describe('init --compose threshold terminal validation', () => {
+  test('init with invalid threshold and --compose keeps the human message in terminal mode', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        await initCommand.run?.({
+          args: { compose: 'ci with linting', cwd, threshold: 'abc' },
+        } as never);
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(String(errorSpy.mock.calls[0]?.[0])).toMatch(
+          INVALID_QUERY_THRESHOLD_REGEX
+        );
+        expect(process.exitCode).toBe(1);
+      } finally {
+        errorSpy.mockRestore();
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('init with out-of-range threshold and --compose keeps the human message in terminal mode', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        await initCommand.run?.({
+          args: { compose: 'ci with linting', cwd, threshold: '-0.5' },
+        } as never);
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(String(errorSpy.mock.calls[0]?.[0])).toMatch(
+          INVALID_QUERY_THRESHOLD_REGEX
+        );
+        expect(process.exitCode).toBe(1);
+      } finally {
+        errorSpy.mockRestore();
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('init --threshold without --compose is ignored', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await initCommand.run?.({
+            args: { cwd, dryRun: true, json: true, threshold: 'abc' },
+          } as never);
+        })) as {
+          error?: string;
+          files: Array<unknown>;
+          ok: boolean;
+          summary: { total: number };
+        };
+
+        // Ignored, so the normal dry-run payload — not a validation error.
+        expect(output.error).toBeUndefined();
+        expect(Array.isArray(output.files)).toBe(true);
+        expect(typeof output.summary.total).toBe('number');
       } finally {
         process.exitCode = 0;
       }
