@@ -100,17 +100,23 @@ interface SessionContext {
   timing: ResolveTiming;
 }
 
-function buildDryRunOutcome(
+export function buildDryRunOutcome(
   plan: ApplyPlan,
   timing: ResolveTiming
 ): SessionOutcome {
   const failures = plan.entries.filter(
-    (entry) => entry.dryRunError !== undefined
+    (entry) => entry.dryRunError !== undefined || entry.checkError !== undefined
   ).length;
   const diffs = mergeFileDiffs(plan.entries.flatMap((entry) => entry.diffs));
-  const errors = plan.entries.flatMap((entry) =>
-    entry.dryRunError === undefined ? [] : [entry.dryRunError]
-  );
+  const errors = plan.entries.flatMap((entry) => {
+    if (entry.dryRunError !== undefined) {
+      return [entry.dryRunError];
+    }
+    if (entry.checkError !== undefined) {
+      return [`${entry.task.id}: ${entry.checkError}`];
+    }
+    return [];
+  });
   return {
     applied: 0,
     diffs,
@@ -118,7 +124,7 @@ function buildDryRunOutcome(
     errors,
     kind: 'dry-run',
     ok: diffs.length === 0 && failures === 0,
-    skipped: 0,
+    skipped: plan.entries.filter((entry) => entry.skipped).length,
     timing,
   };
 }
@@ -186,14 +192,51 @@ export class CommandSession {
   plan(
     options: SessionPlanOptions
   ): Effect.Effect<ApplyPlan, TaskError, DepsInstaller | ProcessRunner> {
-    return planTasks({
-      cwd: this.runtime.cwd,
-      includeConflicts: options.includeConflicts ?? false,
-      profile: this.profile,
-      quiet: this.runtime.quiet,
-      statuses: this.statuses,
-      tasks: options.tasks,
-    });
+    // Precomputed statuses cannot carry check error detail (see
+    // `collectTaskChecks`): a check-threw task looks like a healthy conflict.
+    // Partition cached check failures out before planning so they are never
+    // dry-run or applied, then merge synthetic entries that preserve the
+    // request order and keep the checkError intact for reporters.
+    const healthy = options.tasks.filter(
+      (task) => !this.checkErrors.has(task.id)
+    );
+    return Effect.map(
+      planTasks({
+        cwd: this.runtime.cwd,
+        includeConflicts: options.includeConflicts ?? false,
+        profile: this.profile,
+        quiet: this.runtime.quiet,
+        statuses: this.statuses,
+        tasks: healthy,
+      }),
+      (plan) => {
+        if (healthy.length === options.tasks.length) {
+          return plan;
+        }
+        const byId = new Map(
+          plan.entries.map((entry) => [entry.task.id, entry] as const)
+        );
+        const entries = options.tasks.flatMap((task) => {
+          const detail = this.checkErrors.get(task.id);
+          if (detail !== undefined) {
+            return [
+              {
+                checkError: detail,
+                checkMs: 0,
+                diffs: [],
+                dryRunMs: 0,
+                skipped: false,
+                status: this.statuses.get(task.id) ?? 'conflict',
+                task,
+              },
+            ];
+          }
+          const entry = byId.get(task.id);
+          return entry === undefined ? [] : [entry];
+        });
+        return { dependencies: plan.dependencies, entries, files: plan.files };
+      }
+    );
   }
 
   execute(
@@ -213,7 +256,13 @@ export class CommandSession {
     options: SessionOutcomeOptions = {}
   ): SessionOutcome {
     const checkErrors = options.includeCheckErrors
-      ? this.checkErrorMessages
+      ? [...this.checkErrors]
+          .filter(([taskId]) =>
+            result.errors.every(
+              (error) => !(error === taskId || error.startsWith(`${taskId}:`))
+            )
+          )
+          .map(([taskId, detail]) => `Failed to check ${taskId}: ${detail}`)
       : [];
     const errors = [...checkErrors, ...result.errors];
     return {
