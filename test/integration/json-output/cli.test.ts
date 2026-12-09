@@ -518,6 +518,29 @@ describe('init --compose threshold json validation', () => {
     });
   }, 60_000);
 
+  test('init --json with out-of-range threshold and --compose emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await initCommand.run?.({
+            args: {
+              compose: 'ci with linting',
+              cwd,
+              json: true,
+              threshold: '2',
+            },
+          } as never);
+        })) as { error: string; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(INVALID_QUERY_THRESHOLD_REGEX);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
   test('init --json with empty threshold and --compose emits a machine-readable error', async () => {
     await withProject(PROJECT_FILES, async ({ cwd }) => {
       try {
@@ -551,6 +574,28 @@ describe('init --compose threshold terminal validation', () => {
       try {
         await initCommand.run?.({
           args: { compose: 'ci with linting', cwd, threshold: 'abc' },
+        } as never);
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(String(errorSpy.mock.calls[0]?.[0])).toMatch(
+          INVALID_QUERY_THRESHOLD_REGEX
+        );
+        expect(process.exitCode).toBe(1);
+      } finally {
+        errorSpy.mockRestore();
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('init with out-of-range threshold and --compose keeps the human message in terminal mode', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        await initCommand.run?.({
+          args: { compose: 'ci with linting', cwd, threshold: '-0.5' },
         } as never);
 
         expect(errorSpy).toHaveBeenCalledTimes(1);

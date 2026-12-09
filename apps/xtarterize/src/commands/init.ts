@@ -25,12 +25,12 @@ function resolveComposeThreshold(args: ComposeArgs): ComposeThresholdResult {
     return { threshold: 0.1 };
   }
   const parsed = Number.parseFloat(String(args.threshold));
-  if (Number.isNaN(parsed)) {
+  if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) {
     return {
       error: `Invalid --threshold "${args.threshold}": expected a number between 0 and 1`,
     };
   }
-  return { threshold: Math.min(1, Math.max(0, parsed)) };
+  return { threshold: parsed };
 }
 
 function composeThreshold(args: ComposeArgs): number {
