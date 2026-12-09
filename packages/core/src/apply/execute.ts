@@ -35,6 +35,15 @@ function collectDryRunErrors(plan: ApplyPlan): Array<string> {
     if (entry.dryRunError) {
       logError(`Failed to check/dryRun ${entry.dryRunError}`);
       errors.push(entry.dryRunError);
+      continue;
+    }
+    // Treat a thrown check exactly like a dry-run failure: record it and
+    // never run the entry. Uses the dryRunError `taskId: detail` shape so
+    // reporters stay consistent; logging stays on stderr via consola.
+    if (entry.checkError !== undefined) {
+      const message = `${entry.task.id}: ${entry.checkError}`;
+      logError(`Failed to check/dryRun ${message}`);
+      errors.push(message);
     }
   }
   return errors;
@@ -45,7 +54,7 @@ function buildTiming(plan: ApplyPlan): {
   tasksToRun: Array<ApplyPlanEntry>;
 } {
   const tasksToRun = plan.entries.filter(
-    (entry) => !(entry.skipped || entry.dryRunError)
+    (entry) => !(entry.skipped || entry.dryRunError || entry.checkError)
   );
   const perTask: ApplyTiming['tasks'] = [
     ...plan.entries

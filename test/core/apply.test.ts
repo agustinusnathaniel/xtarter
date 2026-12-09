@@ -50,6 +50,50 @@ function runExecute(
   return runWith(TestApplyLayer, executePlan({ cwd, plan, profile }));
 }
 
+interface CheckFailureFlags {
+  boomApplied: boolean;
+  boomDepsCalled: boolean;
+  boomDryRunCalled: boolean;
+  goodApplied: boolean;
+}
+
+function makeCheckFailurePair(flags: CheckFailureFlags): {
+  boomTask: Task;
+  goodTask: Task;
+} {
+  const goodTask = makeTask({
+    apply: () =>
+      Effect.sync(() => {
+        flags.goodApplied = true;
+      }),
+    dryRun: () =>
+      Effect.succeed([{ after: 'good', before: null, filepath: 'good.txt' }]),
+    getDeps: () => Effect.succeed([{ depName: 'good-dep', dev: true }]),
+    id: 'mock/good',
+    label: 'Mock Good',
+  });
+  const boomTask = makeTask({
+    apply: () =>
+      Effect.sync(() => {
+        flags.boomApplied = true;
+      }),
+    check: () => Effect.die(new Error('check boom')),
+    dryRun: () =>
+      Effect.sync(() => {
+        flags.boomDryRunCalled = true;
+        return [{ after: 'boom', before: null, filepath: 'boom.txt' }];
+      }),
+    getDeps: () =>
+      Effect.sync(() => {
+        flags.boomDepsCalled = true;
+        return [{ depName: 'boom-dep', dev: true }];
+      }),
+    id: 'mock/boom',
+    label: 'Mock Boom',
+  });
+  return { boomTask, goodTask };
+}
+
 const projectFiles = { 'package.json': { name: 'test', version: '1.0.0' } };
 
 describe('planTasks', () => {
@@ -298,6 +342,57 @@ describe('executePlan', () => {
       ).toBe(true);
       // The install failure must not stop the task from applying.
       expect(applied).toBe(true);
+    });
+  });
+});
+
+describe('planTasks', () => {
+  test('excludes check-threw tasks from runnable while keeping healthy tasks plannable', async () => {
+    await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
+      const flags: CheckFailureFlags = {
+        boomApplied: false,
+        boomDepsCalled: false,
+        boomDryRunCalled: false,
+        goodApplied: false,
+      };
+      const { boomTask, goodTask } = makeCheckFailurePair(flags);
+
+      const plan = await runWith(
+        TestApplyLayer,
+        planTasks({
+          cwd: tmpDir,
+          includeConflicts: true,
+          profile,
+          tasks: [goodTask, boomTask],
+        })
+      );
+
+      const goodEntry = plan.entries.find(
+        (entry) => entry.task.id === 'mock/good'
+      );
+      const boomEntry = plan.entries.find(
+        (entry) => entry.task.id === 'mock/boom'
+      );
+
+      expect(goodEntry?.skipped).toBe(false);
+      expect(goodEntry?.diffs).toEqual([
+        { after: 'good', before: null, filepath: 'good.txt' },
+      ]);
+      expect(boomEntry?.checkError).toContain('check boom');
+      expect(boomEntry?.diffs).toEqual([]);
+      expect(flags.boomDryRunCalled).toBe(false);
+      expect(plan.files).toEqual(['good.txt']);
+      expect(plan.dependencies).toEqual([{ depName: 'good-dep', dev: true }]);
+
+      const result = await runExecute(tmpDir, plan, profile);
+      expect(flags.goodApplied).toBe(true);
+      expect(flags.boomApplied).toBe(false);
+      expect(result.applied).toBe(1);
+      expect(
+        result.errors.some(
+          (error) => error.includes('mock/boom') && error.includes('check boom')
+        )
+      ).toBe(true);
     });
   });
 });

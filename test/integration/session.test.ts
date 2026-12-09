@@ -1,12 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { makeTask } from '@test/helpers/factories.js';
 import type { ProjectFileMap } from '@test/helpers/project.js';
 import { withProject } from '@test/helpers/project.js';
 import { createScriptedPrompter } from '@test/helpers/prompter.js';
 import { run, runCli } from '@test/helpers/run.js';
 import { addProgram } from '@xtarterize/app/commands/add/index.js';
-import { openSession } from '@xtarterize/app/session.js';
+import { buildDryRunOutcome, openSession } from '@xtarterize/app/session.js';
 import { reportSessionOutcome } from '@xtarterize/app/ui/reporter.js';
+import type { ApplyPlan, ResolveTiming } from '@xtarterize/core';
 import { readRunManifest } from '@xtarterize/core';
 import {
   afterEach,
@@ -201,5 +203,54 @@ describe('command session', () => {
         setCi(previousCi);
       }
     });
+  });
+});
+
+describe('buildDryRunOutcome', () => {
+  test('reports check-failed entries as failures with ok:false and real skipped count', () => {
+    const skippedTask = makeTask({
+      id: 'mock/skipped',
+      label: 'Mock Skipped',
+    });
+    const boomTask = makeTask({ id: 'mock/boom', label: 'Mock Boom' });
+    const plan: ApplyPlan = {
+      dependencies: [],
+      entries: [
+        {
+          checkMs: 1,
+          diffs: [],
+          dryRunMs: 0,
+          skipped: true,
+          status: 'skip',
+          task: skippedTask,
+        },
+        {
+          checkError: 'check boom',
+          checkMs: 2,
+          diffs: [],
+          dryRunMs: 0,
+          skipped: false,
+          status: 'conflict',
+          task: boomTask,
+        },
+      ],
+      files: [],
+    };
+    const timing: ResolveTiming = {
+      detectionMs: 0,
+      resolutionMs: 0,
+      resolutionSumMs: 0,
+    };
+
+    const outcome = buildDryRunOutcome(plan, timing);
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.dryRunFailures).toBe(1);
+    expect(outcome.skipped).toBe(1);
+    expect(
+      outcome.errors.some(
+        (error) => error.includes('mock/boom') && error.includes('check boom')
+      )
+    ).toBe(true);
   });
 });

@@ -132,6 +132,22 @@ function buildEntries(
       continue;
     }
 
+    // A failed check is a safety signal: keep the entry with its checkError
+    // intact for reporters, but never dry-run it. The dryRuns array only
+    // covers candidates without check errors, so do not consume an index here.
+    if (result.checkError !== undefined) {
+      entries.push({
+        checkError: result.checkError,
+        checkMs: result.checkMs,
+        diffs: [],
+        dryRunMs: 0,
+        skipped: false,
+        status: result.status,
+        task: result.task,
+      });
+      continue;
+    }
+
     const outcome = dryRuns[candidateIndex];
     candidateIndex += 1;
     entries.push({
@@ -161,7 +177,7 @@ function collectDependencies(options: {
 }): Effect.Effect<Array<TaskDep>, TaskError, TaskServices> {
   const { cwd, entries, profile } = options;
   const runnable = entries.filter(
-    (entry) => !(entry.skipped || entry.dryRunError)
+    (entry) => !(entry.skipped || entry.dryRunError || entry.checkError)
   );
   return Effect.forEach(
     runnable,
@@ -195,7 +211,9 @@ export function planTasks(
       quiet
     );
     const candidates = classifications
-      .filter(({ skipped }) => !skipped)
+      .filter(
+        ({ result, skipped }) => !skipped && result.checkError === undefined
+      )
       .map(({ result }) => result);
     const dryRuns = yield* Effect.forEach(
       candidates,

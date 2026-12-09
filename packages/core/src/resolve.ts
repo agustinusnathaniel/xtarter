@@ -94,6 +94,12 @@ export function collectTaskChecks(options: {
     (task): Effect.Effect<TaskCheckResult, never, TaskServices> => {
       const precomputed = statuses?.get(task.id);
       if (precomputed !== undefined) {
+        // Precomputed statuses cannot carry check error detail: a check-threw
+        // task degrades to `conflict` here with no `checkError`. Callers that
+        // need the failure message must join the `checkErrors` map from
+        // `resolveProjectTasks` (surfaced as `CommandSession.checkErrors`);
+        // `CommandSession.plan` merges those entries back so check-threw tasks
+        // stay excluded-from-apply and reported as errors.
         return Effect.succeed({
           checkMs: 0,
           status: precomputed,
