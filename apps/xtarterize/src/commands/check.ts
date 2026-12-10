@@ -54,7 +54,7 @@ export const checkCommand = cliCommand({
     }
     const { groups } = diagnostics;
     const ctx = session.runtime;
-    const { statuses, tasks, timing } = session;
+    const { checkErrors, statuses, tasks, timing } = session;
     const badgeToStdout = args.badge === '-';
     const allDiagnostics = groups.flatMap((group) => group.checks);
     const { conformant, total } = countCheckSummary(tasks, statuses);
@@ -75,6 +75,7 @@ export const checkCommand = cliCommand({
     });
     renderCheckSummary({
       badgeToStdout,
+      checkErrors,
       conformant,
       ctx,
       diagnostics: allDiagnostics,
@@ -134,6 +135,7 @@ async function handleBadgeOutput(options: {
 }
 
 function renderCheckSummary(options: {
+  checkErrors: ReadonlyMap<string, string>;
   ctx: RuntimeContext;
   tasks: Array<Task>;
   statuses: Map<string, TaskStatus>;
@@ -144,6 +146,7 @@ function renderCheckSummary(options: {
   badgeToStdout: boolean;
 }) {
   const {
+    checkErrors,
     ctx,
     tasks,
     statuses,
@@ -154,7 +157,9 @@ function renderCheckSummary(options: {
     badgeToStdout,
   } = options;
   if (ctx.format === 'json') {
-    console.log(formatCheckResult({ diagnostics, statuses, tasks, timing }));
+    console.log(
+      formatCheckResult({ checkErrors, diagnostics, statuses, tasks, timing })
+    );
     return;
   }
   const auditStream = badgeToStdout ? process.stderr : process.stdout;
@@ -164,8 +169,9 @@ function renderCheckSummary(options: {
     for (const task of tasks) {
       const status = statuses.get(task.id) ?? 'new';
       const icon = taskStatusIcon(status, true);
+      const checkError = checkErrors.get(task.id);
       auditStream.write(
-        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}\n`
+        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}${checkError === undefined ? '' : ` ${pc.red('check failed')}`}\n`
       );
     }
     auditStream.write('\n');
