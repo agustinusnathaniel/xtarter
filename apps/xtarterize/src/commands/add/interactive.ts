@@ -60,6 +60,51 @@ function reportEmptyOutcome(session: CommandSession, message: string): void {
   );
 }
 
+/**
+ * Filter the `--all` selection: a check-threw task carries status 'conflict'
+ * with the real failure in `checkErrors` (see `runSingleTask` upfront check).
+ * Exclude those IDs so `--all --include-conflicts` never presents them as
+ * applicable conflicts; `session.plan` would drop them post-hoc and
+ * `executeConfirmed` still reports them via `includeCheckErrors`.
+ */
+function filterAllSelection(
+  tasksWithStatus: Array<TaskWithStatus>,
+  includeConflicts: boolean,
+  checkErrors: ReadonlyMap<string, string>
+): Array<TaskWithStatus> {
+  return tasksWithStatus.filter(
+    (entry) =>
+      !checkErrors.has(entry.task.id) &&
+      isActionableStatus(entry.status, includeConflicts)
+  );
+}
+
+/** Warn about skipped tasks so check failures stay distinct from conflicts. */
+function warnSkippedBulk(
+  tasksWithStatus: Array<TaskWithStatus>,
+  includeConflicts: boolean,
+  checkErrors: ReadonlyMap<string, string>
+): void {
+  const checkFailedIds = tasksWithStatus
+    .filter((entry) => checkErrors.has(entry.task.id))
+    .map((entry) => entry.task.id);
+  if (checkFailedIds.length > 0) {
+    logWarn(`Tasks with failed checks skipped: ${checkFailedIds.join(', ')}`);
+  }
+  // `checkErrors` IDs also carry status 'conflict'; only real conflicts
+  // belong in the generic skip hint so check failures stay distinct.
+  if (
+    !includeConflicts &&
+    tasksWithStatus.some(
+      (entry) => entry.status === 'conflict' && !checkErrors.has(entry.task.id)
+    )
+  ) {
+    logWarn(
+      'Conflicting tasks skipped. Pass --include-conflicts to apply them anyway.'
+    );
+  }
+}
+
 function executeConfirmed(options: {
   confirmed: Array<TaskWithStatus>;
   includeConflicts: boolean;
@@ -89,7 +134,7 @@ function executeConfirmed(options: {
 }
 
 /** Build task statuses, gate on a terminal, and resolve the selection. */
-function selectTasksToApply(options: {
+export function selectTasksToApply(options: {
   allFlag: boolean | undefined;
   includeConflicts: boolean;
   jsonMode: boolean;
@@ -115,11 +160,16 @@ function selectTasksToApply(options: {
 
     let selected: Array<TaskWithStatus> | null;
     if (allFlag) {
-      selected = tasksWithStatus.filter((entry) =>
-        isActionableStatus(entry.status, includeConflicts)
+      selected = filterAllSelection(
+        tasksWithStatus,
+        includeConflicts,
+        session.checkErrors
       );
     } else {
-      const selectedIds = yield* selectTasksGrouped(tasksWithStatus);
+      const selectedIds = yield* selectTasksGrouped(
+        tasksWithStatus,
+        session.checkErrors
+      );
       selected =
         selectedIds === null
           ? null
@@ -136,15 +186,8 @@ function selectTasksToApply(options: {
       return null;
     }
 
-    if (
-      allFlag &&
-      !jsonMode &&
-      !includeConflicts &&
-      tasksWithStatus.some((entry) => entry.status === 'conflict')
-    ) {
-      logWarn(
-        'Conflicting tasks skipped. Pass --include-conflicts to apply them anyway.'
-      );
+    if (allFlag && !jsonMode) {
+      warnSkippedBulk(tasksWithStatus, includeConflicts, session.checkErrors);
     }
 
     return selected;

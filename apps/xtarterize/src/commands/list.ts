@@ -17,10 +17,12 @@ export const listCommand = cliCommand({
     if (!session) {
       return;
     }
-    const { profile, runtime, statuses, tasks, timing } = session;
+    const { checkErrors, profile, runtime, statuses, tasks, timing } = session;
 
     if (runtime.format === 'json') {
-      console.log(formatListResult({ profile, statuses, tasks, timing }));
+      console.log(
+        formatListResult({ checkErrors, profile, statuses, tasks, timing })
+      );
       return;
     }
 
@@ -35,9 +37,10 @@ export const listCommand = cliCommand({
 
       const status = statuses.get(task.id) ?? 'new';
       const icon = taskStatusIcon(status);
+      const checkError = checkErrors.get(task.id);
 
       console.log(
-        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}`
+        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}${checkError === undefined ? '' : ` ${pc.red('check failed')}`}`
       );
     }
 

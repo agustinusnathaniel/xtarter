@@ -6,13 +6,27 @@ import type { PromptError } from '@/ui/prompter.js';
 import { Prompter } from '@/ui/prompter.js';
 import { defaultSelectedIds, statusHint } from '@/utils/display.js';
 
+/** Hint for a picker entry: check failures stay distinct from real conflicts. */
+function hintForEntry(
+  entry: TaskWithStatus | { status?: TaskStatus; task: { id: string } },
+  checkErrors?: ReadonlyMap<string, string>
+): string {
+  if (checkErrors?.has(entry.task.id)) {
+    return 'check failed';
+  }
+  return statusHint(entry.status);
+}
+
 /** Resolve selected task IDs, or `null` when the user cancels the prompt. */
 export function selectTasks(
   tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>
+  statuses: Map<string, TaskStatus>,
+  checkErrors?: ReadonlyMap<string, string>
 ): Effect.Effect<Array<string> | null, PromptError, Prompter> {
   const options = tasks.map((task) => ({
-    hint: statusHint(statuses.get(task.id)),
+    hint: checkErrors?.has(task.id)
+      ? 'check failed'
+      : statusHint(statuses.get(task.id)),
     label: `${task.label} (${task.id})`,
     value: task.id,
   }));
@@ -30,8 +44,9 @@ export function selectTasks(
   );
 }
 
-function buildGroupedOptions(
-  tasksWithStatus: Array<TaskWithStatus>
+export function buildGroupedOptions(
+  tasksWithStatus: Array<TaskWithStatus>,
+  checkErrors?: ReadonlyMap<string, string>
 ): Record<string, Array<{ value: string; label: string }>> {
   const groups: Record<string, Array<{ value: string; label: string }>> = {};
   for (const entry of tasksWithStatus) {
@@ -39,7 +54,7 @@ function buildGroupedOptions(
     if (!groups[group]) {
       groups[group] = [];
     }
-    const hint = statusHint(entry.status);
+    const hint = hintForEntry(entry, checkErrors);
     groups[group].push({
       label: `${entry.task.label} (${entry.task.id})${hint ? ` - ${hint}` : ''}`,
       value: entry.task.id,
@@ -50,13 +65,14 @@ function buildGroupedOptions(
 
 /** Resolve the selected task IDs, or `null` when the user cancels. */
 export function selectTasksGrouped(
-  tasksWithStatus: Array<TaskWithStatus>
+  tasksWithStatus: Array<TaskWithStatus>,
+  checkErrors?: ReadonlyMap<string, string>
 ): Effect.Effect<Array<string> | null, PromptError, Prompter> {
   return Effect.flatMap(Prompter, (prompter) =>
     prompter.groupMultiselect({
       initialValues: defaultSelectedIds(tasksWithStatus),
       message: 'Select tasks to add:',
-      options: buildGroupedOptions(tasksWithStatus),
+      options: buildGroupedOptions(tasksWithStatus, checkErrors),
       required: true,
     })
   );

@@ -11,6 +11,7 @@ import type { SessionOutcome } from '@/session.js';
 import { formatTimingJson } from '@/utils/timing-display.js';
 
 export interface TaskJson {
+  checkError?: string;
   group: string;
   id: string;
   label: string;
@@ -19,17 +20,23 @@ export interface TaskJson {
 
 export function formatTaskList(
   tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>
+  statuses: Map<string, TaskStatus>,
+  checkErrors?: ReadonlyMap<string, string>
 ): Array<TaskJson> {
-  return tasks.map((task) => ({
-    group: task.group,
-    id: task.id,
-    label: task.label,
-    status: statuses.get(task.id) ?? 'new',
-  }));
+  return tasks.map((task) => {
+    const checkError = checkErrors?.get(task.id);
+    return {
+      ...(checkError === undefined ? {} : { checkError }),
+      group: task.group,
+      id: task.id,
+      label: task.label,
+      status: statuses.get(task.id) ?? 'new',
+    };
+  });
 }
 
 interface CheckResultOptions {
+  checkErrors?: ReadonlyMap<string, string>;
   diagnostics: Array<DiagnosticCheck>;
   statuses: Map<string, TaskStatus>;
   tasks: Array<Task>;
@@ -55,18 +62,19 @@ export function computeCheckOk(
 }
 
 export function formatCheckResult(options: CheckResultOptions): string {
-  const { tasks, statuses, diagnostics, timing } = options;
+  const { checkErrors, tasks, statuses, diagnostics, timing } = options;
   const summary = countCheckSummary(tasks, statuses);
   return JSON.stringify({
     diagnostics,
     ok: computeCheckOk(summary, diagnostics),
     summary,
-    tasks: formatTaskList(tasks, statuses),
+    tasks: formatTaskList(tasks, statuses, checkErrors),
     ...(timing ? { timing } : {}),
   });
 }
 
 interface ListResultOptions {
+  checkErrors?: ReadonlyMap<string, string>;
   profile: ProjectProfile;
   statuses: Map<string, TaskStatus>;
   tasks: Array<Task>;
@@ -74,7 +82,7 @@ interface ListResultOptions {
 }
 
 export function formatListResult(options: ListResultOptions): string {
-  const { profile, tasks, statuses, timing } = options;
+  const { checkErrors, profile, tasks, statuses, timing } = options;
   return JSON.stringify({
     ok: true,
     profile: {
@@ -83,7 +91,7 @@ export function formatListResult(options: ListResultOptions): string {
       packageManager: profile.packageManager,
       typescript: profile.typescript,
     },
-    tasks: formatTaskList(tasks, statuses),
+    tasks: formatTaskList(tasks, statuses, checkErrors),
     ...(timing ? { timing } : {}),
   });
 }
