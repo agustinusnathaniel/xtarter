@@ -37,6 +37,7 @@ const PROJECT_FILES: ProjectFileMap = {
 
 interface QueryJson {
   count: number;
+  ok: boolean;
   query: string;
   results: Array<{ relevance: number; taskId: string }>;
   type: string;
@@ -427,6 +428,24 @@ describe('query command json output', () => {
         for (const result of filtered.results) {
           expect(result.relevance).toBeGreaterThan(0.5);
         }
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+
+  test('query --json success payload carries ok:true like every other JSON envelope', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = await runQueryJson({
+          cwd,
+          query: 'ci with linting',
+        });
+
+        // Without ok:true, generic `if (!payload.ok)` automation treats a
+        // successful query as a failure; failures already emit ok:false.
+        expect(output.ok).toBe(true);
+        expect(output.type).toBe('query');
       } finally {
         process.exitCode = 0;
       }
