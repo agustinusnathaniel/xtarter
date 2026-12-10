@@ -12,7 +12,9 @@ pnpm check
 ```
 
 `pnpm check` runs type checking, builds, Ultracite checks, tests, and the
-repository verification scripts.
+repository rule checks in `scripts/verify-repo.mts` (package boundaries, the
+pnpm catalog, ADR format, append-only changelogs, docs command fences). The
+pre-push hook runs it too.
 
 ## Project Structure
 
@@ -32,32 +34,14 @@ test/               # Shared test fixtures and test suites
 3. Import it into `packages/tasks/src/index.ts` and register it in `taskRegistry`
 4. Add or update tests only when they provide meaningful regression protection. Extend the nearest existing suite when possible; see [`docs/TESTING.md`](docs/TESTING.md)
 
-Each task must implement:
-
-- `applicable(profile)` - Should this task run for this project?
-- `check(cwd, profile)` - What's the current status?
-- `dryRun(cwd, profile)` - What would change?
-- `apply(cwd, profile)` - Make the changes
-- `getDeps(cwd, profile)` - Optional packages the apply plan should install
-
-Declare tasks with `defineTask()` from `packages/tasks/src/factory/define-task.ts`. A spec declares metadata, applicability, targets and actions, and dependencies, and resolves once so status, diffs, apply, and deps cannot disagree:
-
-- `targets` - `text`, `jsonMerge`, `packageJson`, or `transform` targets. Each declares a filepath and how its content is computed, with an optional `policy` hook for conflict projection.
-- `actions` - A status probe plus a run effect with no file diff.
-- `deps` - A static list or a resolver that receives the resolved status and diffs.
-- `packageJson` targets go through `factory/package-json.ts`, the only xtarterize writer of `package.json`.
-
-`defineTask()` returns a `DefinedTask`, a `Task` whose methods return Effects requiring `TaskServices` (`ProcessRunner`). Spec functions may be synchronous, return a Promise, or return an Effect; `toTaskEffect()` normalizes those results into a single Effect at the factory seam.
+A task spec declares metadata, applicability, targets (the files it contributes), actions (effects with no file diff), and dependencies. It resolves once, so status, diffs, apply, and deps cannot disagree. Tasks never write files themselves: the factory does, and a lint rule rejects direct writes from task code.
 
 ## Quality Standards
 
 - **Idempotent** - Running twice must produce the same result
 - **Non-destructive** - Existing content preserved via deep merge
 - **Tested** - Run the relevant existing tests and add coverage when the behavior and regression risk justify it
-- **Typed** - TypeScript strict mode, no `any`
-- **Formatted** - `pnpm check` (Biome) must pass
-- **Shared dependencies** - A dependency used by two or more packages goes in the pnpm catalog and is referenced with `catalog:`; package-local dependencies keep literal ranges
-- **Agent skills** - When CLI commands, flags, or the task catalog change, update the published skills in `skills/`
+- **Published skills** - `skills/` ships to users; a test fails when its task or command references drift from the CLI
 
 Read `docs/ADRs/` before making architectural changes. Write a new ADR only when someone reading just the code would reasonably undo your decision; [`docs/ADRs/README.md`](docs/ADRs/README.md) holds the bar and the format.
 

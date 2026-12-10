@@ -32,6 +32,10 @@
       "inputs": ["scripts/*.mts", "scripts/tsconfig.json"],
       "outputs": []
     },
+    "//#verify:repo": {
+      "cache": false,
+      "passThroughEnv": ["TEST_CHANGED_SINCE"]
+    },
     "//#verify:shebangs": {
       "dependsOn": ["xtarterize#build", "create-xtarter-app#build"]
     },
