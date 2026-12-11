@@ -47,6 +47,7 @@
         "test/**",
         "packages/*/src/**",
         "apps/*/src/**",
+        "skills/**",
         "!test/fixtures/**/.xtarterize/**"
       ],
       "outputs": ["node_modules/.vite/vitest/*"]
@@ -64,6 +65,7 @@
         "test/**",
         "packages/*/src/**",
         "apps/*/src/**",
+        "skills/**",
         "!test/fixtures/**/.xtarterize/**"
       ],
       "outputs": ["node_modules/.vite/vitest/*"]
@@ -76,6 +78,7 @@
         "test/**",
         "packages/*/src/**",
         "apps/*/src/**",
+        "skills/**",
         "!test/fixtures/**/.xtarterize/**"
       ],
       "outputs": ["node_modules/.vite/vitest/*"]

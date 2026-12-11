@@ -230,49 +230,41 @@
                 "paths": {
                   "@xtarterize/core": {
                     "importNames": ["writeFile"],
-                    "message": "Tasks declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
+                    "message": "Tasks may only read the file system. They declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
                   },
                   "node:fs": {
-                    "importNames": [
-                      "default",
-                      "writeFile",
-                      "writeFileSync",
-                      "appendFile",
-                      "appendFileSync",
-                      "rm",
-                      "rmSync",
-                      "unlink",
-                      "unlinkSync",
-                      "rename",
-                      "renameSync",
-                      "copyFile",
-                      "copyFileSync",
-                      "cp",
-                      "cpSync",
-                      "createWriteStream"
+                    "allowImportNames": [
+                      "access",
+                      "accessSync",
+                      "constants",
+                      "existsSync",
+                      "lstat",
+                      "lstatSync",
+                      "opendir",
+                      "opendirSync",
+                      "readdir",
+                      "readdirSync",
+                      "readFile",
+                      "readFileSync",
+                      "realpath",
+                      "realpathSync",
+                      "stat",
+                      "statSync"
                     ],
-                    "message": "Tasks declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
+                    "message": "Tasks may only read the file system. They declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
                   },
                   "node:fs/promises": {
-                    "importNames": [
-                      "default",
-                      "writeFile",
-                      "writeFileSync",
-                      "appendFile",
-                      "appendFileSync",
-                      "rm",
-                      "rmSync",
-                      "unlink",
-                      "unlinkSync",
-                      "rename",
-                      "renameSync",
-                      "copyFile",
-                      "copyFileSync",
-                      "cp",
-                      "cpSync",
-                      "createWriteStream"
+                    "allowImportNames": [
+                      "access",
+                      "constants",
+                      "lstat",
+                      "opendir",
+                      "readdir",
+                      "readFile",
+                      "realpath",
+                      "stat"
                     ],
-                    "message": "Tasks declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
+                    "message": "Tasks may only read the file system. They declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
                   }
                 },
                 "patterns": [

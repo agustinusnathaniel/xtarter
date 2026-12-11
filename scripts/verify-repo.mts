@@ -135,7 +135,7 @@ function resolveCoreAlias(specifier: string): string | undefined {
   );
 }
 
-// Modules re-exported from @xtarterize/core/plain must not reach `effect` (AGENTS.md, ADR 036).
+// Modules re-exported from @xtarterize/core/plain must not reach `effect` (ADR 036).
 function checkPlainEntryIsEffectFree(): void {
   const entry = 'packages/core/src/plain.ts';
   const parents = new Map<string, string>([[entry, '']]);
