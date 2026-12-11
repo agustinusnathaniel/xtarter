@@ -55,12 +55,12 @@ async function setupMinimalProject(projectDir: string): Promise<void> {
   await execFileAsync('git', ['init', '-q'], { cwd: projectDir });
 }
 
-function spawnInit(cwd: string) {
+function spawnInit(cwd: string, extraArgs: Array<string> = []) {
   const env = { ...process.env, NO_COLOR: '1' };
   // Clack's isCI() forces quiet mode, which would skip the prompt entirely;
   // an undefined entry is omitted from the spawned environment.
   env.CI = undefined;
-  const child = spawn(process.execPath, [CLI_ENTRY, 'init'], {
+  const child = spawn(process.execPath, [CLI_ENTRY, 'init', ...extraArgs], {
     cwd,
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -173,39 +173,105 @@ async function stopChildProcess(
   }
 }
 
+async function sendSigint(spawned: SpawnedInit): Promise<number> {
+  const signalSentAt = Date.now();
+  const delivered = spawned.child.kill('SIGINT');
+  expect(delivered, 'CLI process must still be alive to receive SIGINT').toBe(
+    true
+  );
+  return signalSentAt;
+}
+
+async function assertCleanExit(
+  spawned: SpawnedInit,
+  signalSentAt: number
+): Promise<void> {
+  const { code, signal } = await waitForExit(spawned.child);
+  const elapsed = Date.now() - signalSentAt;
+  expect(
+    signal,
+    `CLI must exit normally instead of dying from the signal\nstdout:\n${spawned.outputText()}\nstderr:\n${spawned.errorsText()}`
+  ).toBeNull();
+  expect(code, `Expected exit code 0, received ${String(code)}`).toBe(0);
+  expect(
+    elapsed,
+    `CLI took ${elapsed}ms to exit after SIGINT (bound ${EXIT_AFTER_SIGINT_BOUND_MS}ms)`
+  ).toBeLessThanOrEqual(EXIT_AFTER_SIGINT_BOUND_MS);
+}
+
+function assertCancelledEnvelope(spawned: SpawnedInit): void {
+  const stdout = spawned.outputText().trim();
+  expect(
+    stdout.length,
+    `Expected a cancelled JSON envelope on stdout in JSON mode\nstdout:\n${stdout}\nstderr:\n${spawned.errorsText()}`
+  ).toBeGreaterThan(0);
+  const lines = stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  expect(
+    lines,
+    `Expected exactly one JSON object on stdout, got ${lines.length}\nstdout:\n${stdout}`
+  ).toHaveLength(1);
+  const payload = JSON.parse(lines[0] ?? '') as {
+    cancelled?: unknown;
+    errors?: unknown;
+    message?: unknown;
+    ok?: unknown;
+  };
+  expect(payload.cancelled).toBe(true);
+  expect(payload.ok).toBe(false);
+  expect(payload.errors).toEqual([]);
+  expect(payload.message).toBe('Cancelled');
+}
+
+async function runTerminalSigintCase(projectDir: string): Promise<void> {
+  const spawned = spawnInit(projectDir);
+  try {
+    await waitForPrompt(spawned, PROMPT_WAIT_TIMEOUT_MS);
+    const signalSentAt = await sendSigint(spawned);
+    await assertCleanExit(spawned, signalSentAt);
+  } finally {
+    await stopChildProcess(spawned);
+  }
+}
+
+async function runJsonSigintCase(projectDir: string): Promise<void> {
+  const spawned = spawnInit(projectDir, ['--format', 'json']);
+  try {
+    // JSON mode implies quiet: no interactive prompt holds the loop,
+    // so interrupt mid-run instead of waiting for PROMPT_MARKER.
+    await delay(500);
+    expect(
+      spawned.child.exitCode,
+      `CLI exited before SIGINT\nstdout:\n${spawned.outputText()}\nstderr:\n${spawned.errorsText()}`
+    ).toBeNull();
+    const signalSentAt = await sendSigint(spawned);
+    await assertCleanExit(spawned, signalSentAt);
+    assertCancelledEnvelope(spawned);
+  } finally {
+    await stopChildProcess(spawned);
+  }
+}
+
 describe('cli SIGINT contract', () => {
   test(
     'exits 0 shortly after SIGINT interrupts an interactive prompt',
     async () => {
       await withTempDir('xtarterize-sigint-', async (projectDir) => {
         await setupMinimalProject(projectDir);
-        const spawned = spawnInit(projectDir);
-        try {
-          await waitForPrompt(spawned, PROMPT_WAIT_TIMEOUT_MS);
+        await runTerminalSigintCase(projectDir);
+      });
+    },
+    TEST_TIMEOUT_MS
+  );
 
-          const signalSentAt = Date.now();
-          const delivered = spawned.child.kill('SIGINT');
-          expect(
-            delivered,
-            'CLI process must still be alive to receive SIGINT'
-          ).toBe(true);
-
-          const { code, signal } = await waitForExit(spawned.child);
-          const elapsed = Date.now() - signalSentAt;
-          expect(
-            signal,
-            `CLI must exit normally instead of dying from the signal\nstdout:\n${spawned.outputText()}\nstderr:\n${spawned.errorsText()}`
-          ).toBeNull();
-          expect(code, `Expected exit code 0, received ${String(code)}`).toBe(
-            0
-          );
-          expect(
-            elapsed,
-            `CLI took ${elapsed}ms to exit after SIGINT (bound ${EXIT_AFTER_SIGINT_BOUND_MS}ms)`
-          ).toBeLessThanOrEqual(EXIT_AFTER_SIGINT_BOUND_MS);
-        } finally {
-          await stopChildProcess(spawned);
-        }
+  test(
+    'emits a machine-readable cancelled envelope when SIGINT interrupts JSON mode',
+    async () => {
+      await withTempDir('xtarterize-sigint-', async (projectDir) => {
+        await setupMinimalProject(projectDir);
+        await runJsonSigintCase(projectDir);
       });
     },
     TEST_TIMEOUT_MS
