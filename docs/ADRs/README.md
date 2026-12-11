@@ -17,10 +17,11 @@ When a rule can be checked mechanically, enforce it with a lint rule or test. Th
 ## Conventions
 
 - One decision per file. If a change involves independent decisions, write one record for each.
-- Name files `NNN-short-title.md`, using the next unused zero-padded number. Do not renumber existing records; gaps left by retired records are normal.
-- Keep active records under about 500 words. Write for a future reader who needs the decision and why it was made, not a transcript of the discussion.
-- Record the decision and its reasons, not the implementation. Never include repository file paths, file names, line counts, symbol names, code fences, version pins, or counts that change. Those details go stale.
+- Use the next unused number. Do not renumber existing records; gaps left by retired records are normal.
+- Record the decision and its reasons, not the implementation, for a reader who needs the decision and why. Symbol names, version pins, and changing counts go stale.
 - Change a decision by superseding it, not by rewriting it. A new record that reverses or replaces an old one states what it replaced. Once the replacing record carries the old record's reasoning, delete the old record rather than keeping a stub.
+
+`pnpm verify:repo` checks the mechanical rules: `NNN-short-title.md` names, a Status near the top, about 500 words at most, and no code fences or repository paths.
 
 ## Fields
 

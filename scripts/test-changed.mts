@@ -2,11 +2,12 @@
 // TEST_CHANGED_SINCE set to a git ref, runs only the test files a change since that ref can reach;
 // without it, runs them all.
 //
-// Vitest finds those files by walking imports, which misses two kinds of reach in this repo:
+// Vitest finds those files by walking imports, which misses three kinds of reach in this repo:
 // - apps and packages import each other through their built dist/, which git never sees change,
 //   so a change anywhere in a workspace package also counts as a change to its dist/ files;
 // - some tests spawn a built CLI instead of importing it, so they run whenever any workspace
-//   package changes.
+//   package changes;
+// - the published skill test reads skills/ as text, so a skills/ change runs it.
 // Files that tests read without importing (fixtures, templates, the lockfile) are listed in
 // forceRerunTriggers in vite.config.ts, which makes Vitest run everything.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -22,6 +23,7 @@ const SUITES = [
   'apps/create-xtarter-app/src',
 ];
 const WORKSPACE_ROOTS = ['apps', 'packages'];
+const PUBLISHED_SKILL_TEST = 'test/integration/published-skill.test.ts';
 const DIST_REFERENCE = /(?:apps|packages)\/[^/'"]+\/dist\//u;
 
 function vitest(args: Array<string>): never {
@@ -74,6 +76,9 @@ const related = [
   ...changed,
   ...touched.flatMap((dir) => listFiles(join(dir, 'dist'))),
   ...(touched.length > 0 ? spawning : []),
+  ...(changed.some((path) => path.startsWith('skills/'))
+    ? [PUBLISHED_SKILL_TEST]
+    : []),
 ];
 
 console.log(

@@ -163,6 +163,129 @@
       }
     },
     {
+      "includes": ["packages/core/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@xtarterize/patchers": "Core must not depend on patchers or tasks; they depend on core (ADR 002).",
+                  "@xtarterize/tasks": "Core must not depend on patchers or tasks; they depend on core (ADR 002)."
+                },
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Import through a path alias instead: `@/` inside a package or app, or the root tsconfig aliases from test/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/create-xtarter-app/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@xtarterize/core": "create-xtarter-app stays Effect-free and isolated from the xtarterize engine: import only `@xtarterize/core/plain` (ADR 002).",
+                  "@xtarterize/tasks": "create-xtarter-app stays Effect-free and isolated from the xtarterize engine: import only `@xtarterize/core/plain` (ADR 002).",
+                  "@xtarterize/patchers": "create-xtarter-app stays Effect-free and isolated from the xtarterize engine: import only `@xtarterize/core/plain` (ADR 002).",
+                  "effect": "create-xtarter-app stays Effect-free and isolated from the xtarterize engine: import only `@xtarterize/core/plain` (ADR 002)."
+                },
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Import through a path alias instead: `@/` inside a package or app, or the root tsconfig aliases from test/."
+                  },
+                  {
+                    "group": ["effect/*"],
+                    "message": "create-xtarter-app stays Effect-free and isolated from the xtarterize engine: import only `@xtarterize/core/plain` (ADR 002)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/tasks/src/**",
+        "!packages/tasks/src/factory/ops.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@xtarterize/core": {
+                    "importNames": [
+                      "*",
+                      "backupFile",
+                      "restoreBackup",
+                      "writeFile",
+                      "writeRunManifest"
+                    ],
+                    "message": "Tasks may only read the file system. They declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
+                  },
+                  "node:fs": {
+                    "allowImportNames": [
+                      "access",
+                      "accessSync",
+                      "constants",
+                      "existsSync",
+                      "lstat",
+                      "lstatSync",
+                      "opendir",
+                      "opendirSync",
+                      "readdir",
+                      "readdirSync",
+                      "readFile",
+                      "readFileSync",
+                      "realpath",
+                      "realpathSync",
+                      "stat",
+                      "statSync"
+                    ],
+                    "message": "Tasks may only read the file system. They declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
+                  },
+                  "node:fs/promises": {
+                    "allowImportNames": [
+                      "access",
+                      "constants",
+                      "lstat",
+                      "opendir",
+                      "readdir",
+                      "readFile",
+                      "realpath",
+                      "stat"
+                    ],
+                    "message": "Tasks may only read the file system. They declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Import through a path alias instead: `@/` inside a package or app, or the root tsconfig aliases from test/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["test/**"],
       "linter": {
         "rules": {
@@ -194,11 +317,18 @@
                 "function": "it",
                 "withinDescribe": "test"
               }
-            }
+            },
+            "noDoneCallback": "error"
           },
           "suspicious": {
             "noExplicitAny": "off",
-            "noBitwiseOperators": "off"
+            "noBitwiseOperators": "off",
+            "noFocusedTests": "error",
+            "noSkippedTests": "error",
+            "noMisplacedAssertion": "error"
+          },
+          "complexity": {
+            "noExcessiveNestedTestSuites": "error"
           }
         }
       }
