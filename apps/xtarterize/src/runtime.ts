@@ -40,7 +40,7 @@ export function abortCliProgram(): void {
  */
 export async function runCliProgram<A, E>(
   program: Effect.Effect<A, E, CliServices>,
-  options: { signal?: AbortSignal } = {}
+  options: { jsonMode?: boolean; signal?: AbortSignal } = {}
 ): Promise<A | undefined> {
   const exit = await Effect.runPromiseExit(Effect.provide(program, AppLayer), {
     signal: options.signal ?? cliAbortController.signal,
@@ -52,7 +52,11 @@ export async function runCliProgram<A, E>(
     process.exitCode = 0;
     return undefined;
   }
-  logError(failureDetail(exit.cause));
+  const detail = failureDetail(exit.cause);
+  logError(detail);
+  if (options.jsonMode) {
+    console.log(JSON.stringify({ error: detail, errors: [detail], ok: false }));
+  }
   process.exitCode = 1;
   return undefined;
 }

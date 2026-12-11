@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { captureConsole } from '@test/helpers/console.js';
 import { withTempDir } from '@test/helpers/temp.js';
 import { queryCommand } from '@xtarterize/app/commands/query.js';
 import { abortCliProgram, runCliProgram } from '@xtarterize/app/runtime.js';
@@ -86,6 +87,40 @@ describe('runCliProgram contract', () => {
     expect(process.exitCode).toBe(1);
     expect(coreMocks.logError).toHaveBeenCalledTimes(1);
     expect(coreMocks.logError).toHaveBeenCalledWith('boom');
+  });
+
+  test('a failing program in JSON mode emits one machine-readable object on stdout', async () => {
+    // Catches the runtime-failure hole: a command that threw under
+    // --format json left stdout with no JSON object for automation to parse.
+    const { logs } = await captureConsole(async () => {
+      await runCliProgram(Effect.fail(new Error('boom')), { jsonMode: true });
+    });
+
+    expect(process.exitCode).toBe(1);
+    // The detailed failure still goes to stderr via logError.
+    expect(coreMocks.logError).toHaveBeenCalledTimes(1);
+    expect(coreMocks.logError).toHaveBeenCalledWith('boom');
+    expect(logs).toHaveLength(1);
+    const parsed = JSON.parse(logs[0]) as {
+      error: string;
+      errors: Array<string>;
+      ok: boolean;
+    };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.error).toBe('boom');
+    expect(parsed.errors).toEqual(['boom']);
+  });
+
+  test('a succeeding program in JSON mode prints no failure payload', async () => {
+    const { logs } = await captureConsole(async () => {
+      await expect(
+        runCliProgram(Effect.succeed(42), { jsonMode: true })
+      ).resolves.toBe(42);
+    });
+
+    expect(process.exitCode).toBe(0);
+    expect(coreMocks.logError).not.toHaveBeenCalled();
+    expect(logs).toHaveLength(0);
   });
 });
 

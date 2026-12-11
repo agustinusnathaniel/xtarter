@@ -9,7 +9,9 @@ export const diffCommand = cliCommand({
   description: 'Show pending changes without applying',
   name: 'diff',
   program: async (args) => {
-    const session = await runCliProgram(openSession(args));
+    const session = await runCliProgram(openSession(args), {
+      jsonMode: args.json === true || args.format === 'json',
+    });
     if (!session) {
       return;
     }
@@ -17,7 +19,9 @@ export const diffCommand = cliCommand({
     const actionableTasks = session.tasks.filter((task) =>
       isActionableStatus(session.statuses.get(task.id), true)
     );
-    const outcome = await runCliProgram(session.dryRun(actionableTasks));
+    const outcome = await runCliProgram(session.dryRun(actionableTasks), {
+      jsonMode: session.runtime.format === 'json',
+    });
     if (!outcome) {
       return;
     }

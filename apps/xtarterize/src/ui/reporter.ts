@@ -58,7 +58,7 @@ function reportDryRun(outcome: SessionOutcome, runtime: RuntimeContext): void {
   }
   const failures = outcome.dryRunFailures ?? 0;
   if (runtime.format === 'json') {
-    displayDiffs(outcome.diffs, 'json', failures);
+    displayDiffs(outcome.diffs, 'json', failures, outcome.errors);
     return;
   }
   displayDiffs(outcome.diffs, 'terminal', failures);
@@ -82,6 +82,17 @@ export function reportSessionOutcome(
       reportDryRun(outcome, runtime);
       return;
     case 'cancelled':
+      if (runtime.format === 'json') {
+        console.log(
+          JSON.stringify({
+            cancelled: true,
+            errors: [],
+            message: outcome.message ?? 'Cancelled',
+            ok: false,
+          })
+        );
+        return;
+      }
       logInfo(outcome.message ?? 'Cancelled');
       return;
   }
@@ -116,7 +127,12 @@ export function reportCommandFailure(
   logTerminal: () => void
 ): void {
   if (jsonMode) {
-    console.log(JSON.stringify({ ...payload, ok: false }));
+    const errors = Array.isArray(payload.errors)
+      ? (payload.errors as Array<unknown>)
+      : typeof payload.error === 'string'
+        ? [payload.error]
+        : [];
+    console.log(JSON.stringify({ ...payload, errors, ok: false }));
   } else {
     logTerminal();
   }

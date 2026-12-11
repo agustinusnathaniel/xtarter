@@ -83,6 +83,7 @@ async function executeRestore(options: {
     if (jsonMode) {
       console.log(
         JSON.stringify({
+          errors: [],
           filepath,
           ok: true,
           restoredFrom: selected.backupPath,

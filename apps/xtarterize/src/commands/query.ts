@@ -64,7 +64,8 @@ async function resolveMatchedStatuses(options: {
   }
 
   const extraStatuses = await runCliProgram(
-    resolveTaskStatuses(unresolved, session.runtime.cwd, session.profile)
+    resolveTaskStatuses(unresolved, session.runtime.cwd, session.profile),
+    { jsonMode: session.runtime.format === 'json' }
   );
   if (!extraStatuses) {
     return undefined;
@@ -97,7 +98,9 @@ export const queryCommand = cliCommand({
   description: 'Search tasks by natural language query',
   name: 'query',
   program: async (args) => {
-    const session = await runCliProgram(openSession(args));
+    const session = await runCliProgram(openSession(args), {
+      jsonMode: args.json === true,
+    });
     if (!session) {
       return;
     }

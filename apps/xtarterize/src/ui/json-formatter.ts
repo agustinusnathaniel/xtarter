@@ -64,8 +64,19 @@ export function computeCheckOk(
 export function formatCheckResult(options: CheckResultOptions): string {
   const { checkErrors, tasks, statuses, diagnostics, timing } = options;
   const summary = countCheckSummary(tasks, statuses);
+  const errors = [
+    ...(checkErrors
+      ? [...checkErrors].map(
+          ([taskId, detail]) => `Failed to check ${taskId}: ${detail}`
+        )
+      : []),
+    ...diagnostics
+      .filter((diagnostic) => diagnostic.status === 'fail')
+      .map((diagnostic) => diagnostic.message),
+  ];
   return JSON.stringify({
     diagnostics,
+    errors,
     ok: computeCheckOk(summary, diagnostics),
     summary,
     tasks: formatTaskList(tasks, statuses, checkErrors),
@@ -84,6 +95,7 @@ interface ListResultOptions {
 export function formatListResult(options: ListResultOptions): string {
   const { checkErrors, profile, tasks, statuses, timing } = options;
   return JSON.stringify({
+    errors: [],
     ok: true,
     profile: {
       bundler: profile.bundler,
@@ -106,6 +118,7 @@ export function formatQueryResult(options: QueryResultOptions): string {
   const { results, query, statuses } = options;
   const data: Record<string, unknown> = {
     count: results.length,
+    errors: [],
     ok: true,
     query,
     results: results.map((r) => ({
@@ -125,7 +138,14 @@ export function formatDoctorResult(
   diagnostics: Array<DiagnosticCheck>,
   summary: { pass: number; warn: number; fail: number; total: number }
 ): string {
-  return JSON.stringify({ diagnostics, ok: summary.fail === 0, summary });
+  return JSON.stringify({
+    diagnostics,
+    errors: diagnostics
+      .filter((diagnostic) => diagnostic.status === 'fail')
+      .map((diagnostic) => diagnostic.message),
+    ok: summary.fail === 0,
+    summary,
+  });
 }
 
 export function formatRunResult(outcome: SessionOutcome): string {

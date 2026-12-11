@@ -13,7 +13,9 @@ export const listCommand = cliCommand({
   description: 'List all available tasks',
   name: 'list',
   program: async (args) => {
-    const session = await runCliProgram(openSession(args));
+    const session = await runCliProgram(openSession(args), {
+      jsonMode: args.json === true,
+    });
     if (!session) {
       return;
     }
