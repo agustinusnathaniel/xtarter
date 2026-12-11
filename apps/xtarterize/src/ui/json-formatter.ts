@@ -106,6 +106,7 @@ export function formatQueryResult(options: QueryResultOptions): string {
   const { results, query, statuses } = options;
   const data: Record<string, unknown> = {
     count: results.length,
+    ok: true,
     query,
     results: results.map((r) => ({
       group: r.task.group,
