@@ -96,3 +96,40 @@ describe('json-formatter doctor/run envelope', () => {
     expect(parsed.errors).toEqual([]);
   });
 });
+
+describe('json-formatter blocked hint envelope', () => {
+  test('blocked run result preserves the remediation hint for JSON consumers', () => {
+    // Catches the hint-loss hole: a conflict-blocked outcome carries a
+    // remediation hint on the terminal path but the JSON payload dropped it,
+    // leaving automation with no machine-readable remediation.
+    const outcome: SessionOutcome = {
+      applied: 0,
+      diffs: [],
+      errors: ['Task "mock/task" conflicts with existing configuration'],
+      hint: 'Resolve the conflict manually, then re-run to apply.',
+      kind: 'blocked',
+      message: 'Task "mock/task" conflicts with existing configuration',
+      ok: false,
+      skipped: 0,
+      taskId: 'mock/task',
+      taskStatus: 'conflict',
+      timing: { detectionMs: 0, resolutionMs: 0, resolutionSumMs: 0 },
+    };
+    const parsed = JSON.parse(formatRunResult(outcome)) as {
+      errors: Array<string>;
+      hint?: string;
+      message?: string;
+      ok: boolean;
+    };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.errors).toEqual([
+      'Task "mock/task" conflicts with existing configuration',
+    ]);
+    expect(parsed.hint).toBe(
+      'Resolve the conflict manually, then re-run to apply.'
+    );
+    expect(parsed.message).toBe(
+      'Task "mock/task" conflicts with existing configuration'
+    );
+  });
+});

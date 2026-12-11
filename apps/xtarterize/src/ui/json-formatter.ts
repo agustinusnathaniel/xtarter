@@ -155,6 +155,12 @@ export function formatRunResult(outcome: SessionOutcome): string {
     ok: outcome.ok,
     skipped: outcome.skipped,
   };
+  if (outcome.message !== undefined) {
+    result.message = outcome.message;
+  }
+  if (outcome.hint !== undefined) {
+    result.hint = outcome.hint;
+  }
   if (outcome.taskId !== undefined) {
     result.taskId = outcome.taskId;
   }
