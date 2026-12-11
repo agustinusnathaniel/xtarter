@@ -32,7 +32,7 @@ test/               # Shared test fixtures and test suites
 1. Declare the task with `defineTask()` from `packages/tasks/src/factory/define-task.ts`; the `Task` contract in `packages/core/src/_base.ts` is a single interface whose methods return Effects requiring `TaskServices`
 2. Create your task file in `packages/tasks/src/<category>/<task>.ts`
 3. Import it into `packages/tasks/src/index.ts` and register it in `taskRegistry`
-4. Add or update tests only when they provide meaningful regression protection. Extend the nearest existing suite when possible; see [`docs/TESTING.md`](docs/TESTING.md)
+4. Add or update tests only when they provide meaningful regression protection. Extend the nearest existing suite when possible.
 
 A task spec declares metadata, applicability, targets (the files it contributes), actions (effects with no file diff), and dependencies. It resolves once, so status, diffs, apply, and deps cannot disagree. Tasks never write files themselves: the factory does, and a lint rule rejects direct writes from task code.
 
