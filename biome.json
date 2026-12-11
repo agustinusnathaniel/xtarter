@@ -229,7 +229,13 @@
               "options": {
                 "paths": {
                   "@xtarterize/core": {
-                    "importNames": ["writeFile"],
+                    "importNames": [
+                      "*",
+                      "backupFile",
+                      "restoreBackup",
+                      "writeFile",
+                      "writeRunManifest"
+                    ],
                     "message": "Tasks may only read the file system. They declare targets and actions; only the task factory writes files, so diffs, dry runs, and apply agree (ADR 010, ADR 028)."
                   },
                   "node:fs": {
