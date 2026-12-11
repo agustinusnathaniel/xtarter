@@ -40,14 +40,17 @@ export const checkCommand = cliCommand({
   description: 'Audit current conformance status',
   name: 'check',
   program: async (args) => {
-    const session = await runCliProgram(openSession(args));
+    const session = await runCliProgram(openSession(args), {
+      jsonMode: args.json === true,
+    });
     if (!session) {
       return;
     }
     const diagnostics = await runCliProgram(
       runDiagnostics(session.runtime.cwd, {
         groups: ['tools', 'configuration'],
-      })
+      }),
+      { jsonMode: session.runtime.format === 'json' }
     );
     if (!diagnostics) {
       return;

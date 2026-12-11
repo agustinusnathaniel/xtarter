@@ -26,7 +26,8 @@ export const doctorCommand = cliCommand({
     const runtime = await runCliProgram(
       openRuntime(args, {
         allowInvalidProject: true,
-      })
+      }),
+      { jsonMode: args.json === true }
     );
     if (!runtime) {
       return;
@@ -40,7 +41,8 @@ export const doctorCommand = cliCommand({
       Effect.ensuring(
         runDiagnostics(cwd, { verbose }),
         Effect.sync(() => s.stop('Diagnostics complete'))
-      )
+      ),
+      { jsonMode: format === 'json' }
     );
     if (!diagnostics) {
       return;

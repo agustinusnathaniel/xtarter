@@ -30,7 +30,12 @@ export function cliCommand<const T extends ArgsDef>(
     meta: { description, name },
     run: async ({ args: parsed }) => {
       const result = program(parsed);
-      await (Effect.isEffect(result) ? runCliProgram(result) : result);
+      const jsonMode =
+        (parsed as { format?: unknown; json?: unknown }).format === 'json' ||
+        (parsed as { format?: unknown; json?: unknown }).json === true;
+      await (Effect.isEffect(result)
+        ? runCliProgram(result, { jsonMode })
+        : result);
     },
   });
 }
