@@ -212,7 +212,7 @@ function git(args: Array<string>): string | undefined {
   }
 }
 
-function changelogBase(): string | undefined {
+function compareBase(): string | undefined {
   const fromEnv = process.env.TEST_CHANGED_SINCE;
   if (fromEnv) {
     return fromEnv;
@@ -222,7 +222,7 @@ function changelogBase(): string | undefined {
 
 // Changelogs are append-only: new releases go on top, existing entries never change.
 function checkChangelogsAppendOnly(): void {
-  const base = changelogBase();
+  const base = compareBase();
   if (!base) {
     console.log(
       'SKIP [changelog] no TEST_CHANGED_SINCE and no origin/main to compare with'
@@ -247,6 +247,42 @@ function checkChangelogsAppendOnly(): void {
         `${path}: existing entries changed since ${base}; add new releases at the top only`
       );
     }
+  }
+}
+
+// Shipped source: what users get from xtarterize and create-xtarter-app.
+const SHIPPED_SOURCE =
+  /^(?:apps\/(?:xtarterize|create-xtarter-app)|packages\/[^/]+)\/src\/(?!.*\.test\.ts$)/u;
+
+// A change to shipped source needs a changeset, so the release notes and version bump cannot
+// be forgotten. `pnpm changeset --empty` records that a change is not user-facing.
+function checkChangesetPresent(): void {
+  const base = compareBase();
+  if (!base) {
+    console.log(
+      'SKIP [changeset] no TEST_CHANGED_SINCE and no origin/main to compare with'
+    );
+    return;
+  }
+  const changed = (
+    git(['diff', '--name-only', '--diff-filter=AMR', base]) ?? ''
+  ).split('\n');
+  const untracked = (
+    git(['ls-files', '--others', '--exclude-standard']) ?? ''
+  ).split('\n');
+  const touched = [...changed, ...untracked].filter(Boolean);
+  const shipped = touched.filter((path) => SHIPPED_SOURCE.test(path));
+  const changesets = touched.filter(
+    (path) =>
+      path.startsWith('.changeset/') &&
+      path.endsWith('.md') &&
+      !path.endsWith('README.md')
+  );
+  if (shipped.length > 0 && changesets.length === 0) {
+    fail(
+      'changeset',
+      `${shipped[0]} and ${shipped.length - 1} more shipped files changed since ${base} with no changeset; run \`pnpm changeset\` (patch for fixes, minor for features), or \`pnpm changeset --empty\` if users see no change`
+    );
   }
 }
 
@@ -281,6 +317,7 @@ checkCatalog(manifests);
 checkPlainEntryIsEffectFree();
 checkAdrs();
 checkChangelogsAppendOnly();
+checkChangesetPresent();
 checkDocsCommandFences();
 
 if (failures.length > 0) {
