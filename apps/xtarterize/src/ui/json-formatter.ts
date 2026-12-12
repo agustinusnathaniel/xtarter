@@ -131,7 +131,7 @@ export function formatQueryResult(options: QueryResultOptions): string {
     })),
     type: 'query',
   };
-  return JSON.stringify(data, null, 2);
+  return JSON.stringify(data);
 }
 
 export function formatDoctorResult(

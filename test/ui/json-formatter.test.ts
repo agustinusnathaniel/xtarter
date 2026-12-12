@@ -58,6 +58,14 @@ describe('json-formatter envelope', () => {
     expect(parsed.ok).toBe(true);
     expect(parsed.errors).toEqual([]);
   });
+
+  test('query result is a single-line JSON payload', () => {
+    const raw = formatQueryResult({ query: 'lint', results: [] });
+    expect(raw).not.toContain('\n');
+    const parsed = JSON.parse(raw) as { errors: Array<string>; ok: boolean };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.errors).toEqual([]);
+  });
 });
 
 describe('json-formatter doctor/run envelope', () => {
