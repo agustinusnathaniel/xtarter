@@ -1,0 +1,42 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
+import CopyCommand from './CopyCommand.astro'
+
+const BIOME_SNIPPET = `{
+  "extends": ["@xtarter/config/biome/core"]
+}`
+
+const OXLINT_SNIPPET = `import { defineConfig } from 'oxlint';
+import core from '@xtarter/config/oxlint/core';
+
+export default defineConfig({
+  extends: [core],
+});`
+
+const OXFMT_SNIPPET = `import { defineConfig } from 'oxfmt';
+import xtarter from '@xtarter/config/oxfmt';
+
+export default defineConfig({
+  ...xtarter,
+});`
+
+const tools = [
+  { label: 'Biome', pkg: '@biomejs/biome', file: 'biome.json', lang: 'json', code: BIOME_SNIPPET },
+  { label: 'Oxlint', pkg: 'oxlint', file: 'oxlint.config.ts', lang: 'ts', code: OXLINT_SNIPPET },
+  { label: 'Oxfmt', pkg: 'oxfmt', file: 'oxfmt.config.ts', lang: 'ts', code: OXFMT_SNIPPET },
+] as const
+---
+
+<div class="xt-quickstart rounded-panel border border-line-strong bg-paper shadow-md" id="quick-start">
+  <Tabs>
+    {tools.map((tool) => (
+      <TabItem label={tool.label}>
+        <div class="grid grid-cols-1 gap-4 p-3.5 text-small sm:p-6">
+          <CopyCommand command={`pnpm add -D ${tool.pkg} @xtarter/config`} />
+          <Code wrap code={tool.code} lang={tool.lang} title={tool.file} />
+          <a class="xt-link w-fit" href={`/config/guide/#${tool.label.toLowerCase()}`}>Full {tool.label} instructions</a>
+        </div>
+      </TabItem>
+    ))}
+  </Tabs>
+</div>

@@ -1,7 +1,4 @@
 ---
-// Feature/value grid for landing pages: quiet hairline-topped items
-// (`.xt-feature-grid` / `.xt-feature` in apps/docs/src/styles/global.css,
-// no scoped styles). 1 column on mobile, 2 from 40rem, 3 from 48rem.
 interface Props {
   items: { title: string; body: string }[]
 }
@@ -9,12 +6,12 @@ interface Props {
 const { items } = Astro.props
 ---
 
-<ul class="xt-feature-grid not-content">
+<ul class="not-content grid list-none gap-x-10 gap-y-7 p-0 lg:grid-cols-3">
   {
     items.map((item) => (
-      <li class="xt-feature">
-        <h3 class="xt-feature-title">{item.title}</h3>
-        <p class="xt-feature-body">{item.body}</p>
+      <li class="min-w-0 border-t border-line-strong pt-4">
+        <h3 class="mb-2 text-lg leading-snug font-semibold text-ink">{item.title}</h3>
+        <p class="text-small leading-relaxed text-pretty text-muted">{item.body}</p>
       </li>
     ))
   }

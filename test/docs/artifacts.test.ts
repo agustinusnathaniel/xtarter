@@ -13,10 +13,39 @@ const skipDocsArtifactTests = !(
   runDocsArtifactTests && fs.existsSync(distPath)
 );
 
+const configBookmarks = [
+  'shared-rules',
+  'biome',
+  'oxlint',
+  'oxfmt',
+  'vite',
+  'layers',
+  'opt-in-oxlint-layers',
+  'versioning',
+];
+
 // Build artifacts are tested explicitly after a completed docs build. Keeping
 // this suite opt-in avoids racing a concurrent Turbo docs build.
 const docsArtifactSuite = describe.skipIf(skipDocsArtifactTests);
 docsArtifactSuite('docs build artifacts', () => {
+  it('keeps config bookmarks linked to their matching guide sections', () => {
+    const landing = fs.readFileSync(
+      path.join(distPath, 'config/index.html'),
+      'utf8'
+    );
+    const guide = fs.readFileSync(
+      path.join(distPath, 'config/guide/index.html'),
+      'utf8'
+    );
+
+    expect(landing).toContain('id="quick-start"');
+    for (const section of configBookmarks) {
+      expect(landing).toContain(`id="${section}"`);
+      expect(landing).toContain(`href="/config/guide/#${section}"`);
+      expect(guide).toContain(`id="${section}"`);
+    }
+  });
+
   it('includes the configured llms.txt details and optional links', () => {
     const llmsTxt = fs.readFileSync(llmsTxtPath, 'utf8');
     expect(llmsTxt).toContain('xtarter agent instructions');

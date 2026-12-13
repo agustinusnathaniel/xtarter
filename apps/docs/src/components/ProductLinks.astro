@@ -1,0 +1,47 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+
+const packages = [
+  {
+    name: 'create-xtarter-app',
+    href: '/create-xtarter-app/',
+    icon: 'add-document',
+    title: 'Start a new project',
+    description: 'Choose a React starter with TypeScript, CI, and agent skills in place.',
+  },
+  {
+    name: 'xtarterize',
+    href: '/xtarterize/',
+    icon: 'code-branch',
+    title: 'Update an existing repo',
+    description: 'Check your setup, preview the diff, and apply the changes you approve.',
+  },
+  {
+    name: '@xtarter/config',
+    href: '/config/',
+    icon: 'setting',
+    title: 'Use the presets',
+    description: 'Extend the lint and format rules directly in Biome, Oxlint, or Oxfmt.',
+  },
+] as const
+---
+
+<nav class="xt-packages grid divide-y divide-line py-2 lg:grid-cols-3 lg:divide-x lg:divide-y-0 lg:py-12" aria-label="Get started">
+  {packages.map((pkg) => (
+    <a
+      class="group grid grid-cols-[auto_1fr] justify-items-start gap-x-4 gap-y-2 py-6 text-small leading-relaxed text-pretty text-muted no-underline lg:grid-cols-1 lg:grid-rows-[auto_auto_1fr_auto] lg:px-8 lg:py-0 lg:first:pl-0 lg:last:pr-0"
+      href={pkg.href}
+      data-umami-event="hero_lane_click"
+      data-umami-event-product={pkg.name}
+    >
+      <span class="row-span-3 grid size-11 place-items-center rounded-panel bg-mint text-brand lg:row-span-1 lg:mb-2">
+        <Icon name={pkg.icon} size="1.45rem" />
+      </span>
+      <strong class="flex items-center gap-2 text-lg leading-tight font-semibold text-ink group-hover:text-brand group-focus-visible:text-brand xl:text-xl">
+        {pkg.title} <Icon name="right-arrow" class="shrink-0 text-muted" size="1.1rem" />
+      </strong>
+      <span>{pkg.description}</span>
+      <code class="bg-transparent p-0 text-code text-brand">{pkg.name}</code>
+    </a>
+  ))}
+</nav>

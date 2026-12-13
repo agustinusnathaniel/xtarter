@@ -1,7 +1,6 @@
 ---
 // A single shell command with a copy button. Landing surfaces show one
 // canonical command, so readers are not asked to choose; mention alternatives in nearby prose.
-// Styling lives in global.css (`.xt-cmd`).
 import CopyButton from './CopyButton.astro'
 
 interface Props {
@@ -11,7 +10,7 @@ interface Props {
 const { command } = Astro.props
 ---
 
-<div class="xt-cmd not-content">
-  <code class="xt-cmd-text"><span class="xt-cmd-prompt" aria-hidden="true">$ </span>{command}</code>
+<div class="not-content flex max-w-full items-center justify-between gap-3 rounded-lg border border-terminal-border bg-terminal p-1.5 pl-4">
+  <code class="min-w-0 bg-transparent p-0 font-mono text-code wrap-break-word whitespace-pre-wrap text-terminal-ink"><span class="text-terminal-accent" aria-hidden="true">$ </span>{command}</code>
   <CopyButton text={command} />
 </div>

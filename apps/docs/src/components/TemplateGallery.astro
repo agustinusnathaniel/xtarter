@@ -6,26 +6,32 @@
 // A ruled table rather than a card grid: the templates differ only by stack,
 // so rows let readers compare them in one scan. The name links to the
 // repository; the last column is the flag that skips the template prompt.
-// Styling lives in global.css under `.xt-templates`.
+// Styling uses Tailwind utilities in this file.
 import { TEMPLATE_CATALOG } from '@/data/template-catalog'
 ---
 
-<div class="xt-templates-wrap not-content">
-  <table class="xt-templates">
-    <thead>
+<div class="overflow-hidden rounded-panel border border-solid border-line bg-panel not-content">
+  <table class="m-0 table w-full border-collapse text-[0.9375rem] max-[44rem]:block">
+    <thead class="max-[44rem]:sr-only">
       <tr>
-        <th scope="col">Template</th>
-        <th scope="col">Stack</th>
-        <th scope="col">Flag</th>
+        <th class="border-0 bg-panel-2 px-row py-[0.7rem] text-left align-top text-[0.8125rem] font-medium text-muted" scope="col">Template</th>
+        <th class="border-0 bg-panel-2 px-row py-[0.7rem] text-left align-top text-[0.8125rem] font-medium text-muted" scope="col">Stack</th>
+        <th class="border-0 bg-panel-2 px-row py-[0.7rem] text-left align-top text-[0.8125rem] font-medium text-muted" scope="col">Flag</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody class="max-[44rem]:block">
       {
-        TEMPLATE_CATALOG.map((t) => (
-          <tr>
-            <th scope="row">
+        TEMPLATE_CATALOG.map((t, i) => (
+          <tr class:list={[i > 0 ? 'max-[44rem]:block max-[44rem]:border-t max-[44rem]:border-solid max-[44rem]:border-line' : 'max-[44rem]:block']}>
+            <th
+              class:list={[
+                'max-[44rem]:block max-[44rem]:px-row max-[44rem]:pt-[1.1rem] max-[44rem]:pb-[0.5rem] px-row py-[1.1rem] text-left align-top font-normal',
+                i > 0 ? 'border-0 min-[44.0625rem]:border-t min-[44.0625rem]:border-solid min-[44.0625rem]:border-line' : 'border-0'
+              ]}
+              scope="row"
+            >
               <a
-                class="xt-templates-name"
+                class="font-semibold text-ink underline decoration-line-strong decoration-1 underline-offset-[3px] transition-colors hover:decoration-ink"
                 href={`https://github.com/${t.repo}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -34,11 +40,23 @@ import { TEMPLATE_CATALOG } from '@/data/template-catalog'
               >
                 {t.name}
               </a>
-              <span class="xt-templates-desc">{t.description}</span>
+              <span class="mt-1 block max-w-[46ch] text-sm leading-normal text-muted">{t.description}</span>
             </th>
-            <td class="xt-templates-stack">{t.stack.join(', ')}</td>
-            <td>
-              <code class="xt-templates-flag">-t {t.id}</code>
+            <td
+              class:list={[
+                'max-[44rem]:block max-[44rem]:px-row max-[44rem]:pt-0 max-[44rem]:pb-[0.5rem] min-w-52 px-row py-[1.1rem] text-left align-top text-sm leading-normal text-muted',
+                i > 0 ? 'border-0 min-[44.0625rem]:border-t min-[44.0625rem]:border-solid min-[44.0625rem]:border-line' : 'border-0'
+              ]}
+            >
+              {t.stack.join(', ')}
+            </td>
+            <td
+              class:list={[
+                'max-[44rem]:block max-[44rem]:px-row max-[44rem]:pt-0 max-[44rem]:pb-[1rem] px-row py-[1.1rem] text-left align-top',
+                i > 0 ? 'border-0 min-[44.0625rem]:border-t min-[44.0625rem]:border-solid min-[44.0625rem]:border-line' : 'border-0'
+              ]}
+            >
+              <code class="rounded-control border border-solid border-line bg-paper px-[0.45rem] py-[0.15rem] font-mono text-[0.8125rem] whitespace-nowrap text-ink">-t {t.id}</code>
             </td>
           </tr>
         ))

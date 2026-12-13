@@ -1,0 +1,39 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+
+const sections = [
+  ['biome', 'Biome', 'Lint and format with one tool.'],
+  ['oxlint', 'Oxlint', 'Combine core lint rules with framework presets.'],
+  ['oxfmt', 'Oxfmt', 'Use single quotes and consistent import groups.'],
+  ['vite', 'Vite+', 'Configure linting and formatting in vite.config.ts.'],
+  ['shared-rules', 'Shared rules', 'See which conventions the presets enforce.'],
+  ['layers', 'Framework layers', 'Find the layers that match your stack.'],
+  ['opt-in-oxlint-layers', 'Opt-in Oxlint layers', 'Add stricter checks for types, tests, and agent shortcuts.'],
+  ['versioning', 'Versioning', 'Know when an upgrade can introduce new lint errors.'],
+]
+---
+
+<nav class="config-guide not-content" aria-label="Setup and rules">
+  {sections.map(([id, name, description]) => (
+    <a class="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-t border-line py-4 text-muted no-underline" id={id} href={`/config/guide/#${id}`}>
+      <strong class="text-lg font-semibold text-ink group-hover:text-brand group-focus-visible:text-brand">{name}</strong>
+      <span class="text-small leading-relaxed">{description}</span>
+      <Icon name="right-arrow" class="col-start-2 row-span-2 row-start-1" />
+    </a>
+  ))}
+</nav>
+
+<script>
+  // Old /config/#section bookmarks open the same section of the guide.
+  // Without scripting, the fragment points at its corresponding link above.
+  function followGuideBookmark() {
+    const link = document.getElementById(location.hash.slice(1))
+    if (link instanceof HTMLAnchorElement && link.matches('.config-guide > a')) {
+      const destination = new URL(link.href)
+      destination.search = location.search
+      location.replace(destination)
+    }
+  }
+  followGuideBookmark()
+  window.addEventListener('hashchange', followGuideBookmark)
+</script>
