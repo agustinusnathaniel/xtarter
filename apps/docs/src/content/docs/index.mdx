@@ -16,18 +16,18 @@ import FeatureGrid from '@/components/FeatureGrid.astro'
 import CopyCommand from '@/components/CopyCommand.astro'
 import CtaBand from '@/components/CtaBand.astro'
 
-<div class="xt-section xt-story" id="stay-conformant">
-  <SectionHead id="review" title="Keep code review about the product." lead="Which quotes should we use? How do we run tests? Put those answers in the repo so developers and coding agents can focus on how a feature should work." />
+<div class="xt-section mt-0 grid items-center gap-10 border-t border-line pt-section lg:grid-cols-2 lg:gap-16" id="stay-conformant">
+  <SectionHead layout="story" id="review" title="Keep code review about the product." lead="Which quotes should we use? How do we run tests? Put those answers in the repo so developers and coding agents can focus on how a feature should work." />
   <ReviewExamples />
 </div>
 
-<div class="xt-section xt-demo">
-  <SectionHead id="two-tools" title="Start fresh or check an existing repo" lead="Create a project from a template or preview changes to your current setup. Copy the command to run it locally." />
+<div class="xt-section">
+  <SectionHead layout="center" id="two-tools" title="Start fresh or check an existing repo" lead="Create a project from a template or preview changes to your current setup. Copy the command to run it locally." />
   <HeroTerminal home />
 </div>
 
-<div class="xt-section xt-section-split">
-  <SectionHead id="what-lands" title="See which files change" lead="In this Vite + React example, xtarterize plans 20 tasks across 25 files. It changes configuration and leaves your application code alone." />
+<div class="xt-section grid items-start gap-x-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+  <SectionHead layout="split" id="what-lands" title="See which files change" lead="In this Vite + React example, xtarterize plans 20 tasks across 25 files. It changes configuration and leaves your application code alone." />
   <PlanFiles />
 </div>
 

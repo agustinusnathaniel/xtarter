@@ -27,30 +27,16 @@ const tools = [
 ] as const
 ---
 
-<div class="xt-quickstart" id="quick-start">
+<div class="xt-quickstart rounded-panel border border-line-strong bg-paper shadow-md" id="quick-start">
   <Tabs>
     {tools.map((tool) => (
       <TabItem label={tool.label}>
-        <div class="config-example">
+        <div class="grid grid-cols-1 gap-4 p-3.5 text-small sm:p-6">
           <CopyCommand command={`pnpm add -D ${tool.pkg} @xtarter/config`} />
           <Code wrap code={tool.code} lang={tool.lang} title={tool.file} />
-          <a class="xt-link" href={`/config/guide/#${tool.label.toLowerCase()}`}>Full {tool.label} instructions</a>
+          <a class="xt-link w-fit" href={`/config/guide/#${tool.label.toLowerCase()}`}>Full {tool.label} instructions</a>
         </div>
       </TabItem>
     ))}
   </Tabs>
 </div>
-
-<style>
-  .config-example {
-    display: grid;
-    gap: 1rem;
-    padding: clamp(0.875rem, 3vw, 1.5rem);
-    grid-template-columns: minmax(0, 1fr);
-    font-size: 0.9375rem;
-  }
-
-  .config-example a {
-    width: fit-content;
-  }
-</style>

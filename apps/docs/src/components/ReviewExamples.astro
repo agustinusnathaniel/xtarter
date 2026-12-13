@@ -47,108 +47,29 @@ const examples = [
 ]
 ---
 
-<div class="xt-review not-content">
+<div class="xt-review not-content min-w-0 rounded-panel border border-line-strong bg-panel ring-6 ring-ink/5">
   <Tabs>
     {examples.map((example) => (
       <TabItem label={example.topic}>
-        <div class="review">
-          <p class="question"><Icon name="comment" />“{example.question}”</p>
-          <div class="diff">
-            <div class="file"><Icon name="document" />{example.file}</div>
+        <div class="p-4 sm:p-6">
+          <p class="flex gap-2.5 font-medium"><Icon name="comment" class="mt-1 shrink-0" />“{example.question}”</p>
+          <div class="my-5 rounded-control border border-line bg-paper pb-3 text-sm">
+            <div class="mb-3 flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-muted"><Icon name="document" />{example.file}</div>
             {example.lines.map(line => (
-              <code data-mark={line[0]}><span>{line[0]}</span>{line.slice(1)}</code>
+              <code class:list={[
+                'grid grid-cols-[2.25em_1fr] pr-2 font-mono text-xs leading-[2] wrap-anywhere whitespace-pre-wrap xl:text-sm xl:leading-[2]',
+                { 'bg-add/10 text-add': line[0] === '+', 'bg-del/10 text-del': line[0] === '-' },
+              ]}>
+                <span class="text-center">{line[0]}</span>{line.slice(1)}
+              </code>
             ))}
           </div>
-          <p class="answer">
-            <Icon name="approve-check-circle" size="1.2rem" color="var(--xt-accent-ink)" />
-            <span>{example.answer} <a class="xt-link" href={example.href}>{example.label}</a></span>
+          <p class="flex min-h-[4.65em] gap-2.5 text-small leading-relaxed">
+            <Icon name="approve-check-circle" size="1.2rem" class="mt-0.5 shrink-0 text-brand" />
+            <span>{example.answer} <a class="xt-link block w-fit" href={example.href}>{example.label}</a></span>
           </p>
         </div>
       </TabItem>
     ))}
   </Tabs>
 </div>
-
-<style>
-  .xt-review {
-    min-width: 0;
-    border: 1px solid var(--xt-line-strong);
-    border-radius: var(--xt-radius);
-    background: var(--xt-panel);
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--xt-ink) 4%, transparent);
-  }
-
-  .review {
-    padding: clamp(1rem, 2.5vw, 1.5rem);
-  }
-
-  .question,
-  .file,
-  .answer {
-    display: flex;
-    gap: 0.6rem;
-    align-items: baseline;
-    margin: 0;
-  }
-
-  .review :global(svg) {
-    flex: none;
-    align-self: flex-start;
-    margin-top: 0.2em;
-  }
-
-  .question {
-    font-weight: 550;
-  }
-
-  .diff {
-    background: var(--xt-paper);
-    border: 1px solid var(--xt-line);
-    border-radius: var(--xt-radius-sm);
-    padding-bottom: 0.75rem;
-    margin: 1.25rem 0;
-    font-size: 0.875rem;
-  }
-
-  .file {
-    color: var(--xt-muted);
-    padding: 0.6rem 1rem;
-    margin-bottom: 0.75rem;
-    border-bottom: 1px solid var(--xt-line);
-  }
-
-  code {
-    display: grid;
-    grid-template-columns: 2.25em minmax(0, 1fr);
-    background: none;
-    padding: 0 0.5em 0 0;
-    font: clamp(0.72rem, 1.1vw, 0.875rem)/2 var(--font-mono);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  code span {
-    text-align: center;
-  }
-
-  [data-mark="+"] {
-    color: var(--xt-add);
-    background: color-mix(in srgb, var(--xt-add) 9%, transparent);
-  }
-
-  [data-mark="-"] {
-    color: var(--xt-del);
-    background: color-mix(in srgb, var(--xt-del) 9%, transparent);
-  }
-
-  .answer {
-    font-size: 0.9375rem;
-    line-height: 1.55;
-    min-height: 4.65em;
-  }
-
-  .answer a {
-    display: block;
-    width: fit-content;
-  }
-</style>

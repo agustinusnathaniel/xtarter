@@ -33,65 +33,19 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin)
 		<Analytics />
 		<Tracking />
 	</head>
-	<body class="xt-trust-body">
-		<main class="xt-trust-page">
-			<header class="xt-hero">
-				<p class="xt-section-eyebrow">{eyebrow}</p>
-				<h1>{heading}</h1>
-				<p class="xt-hero-lede">{lede}</p>
+	<body class="m-0 bg-paper font-sans text-ink">
+		<main class="mx-auto max-w-[44rem] px-5 pt-10 pb-16 leading-relaxed sm:px-6 sm:pt-14 sm:pb-20">
+			<header>
+				<p class="mt-0 mb-3 text-sm font-semibold text-brand">{eyebrow}</p>
+				<h1 class="m-0 text-[clamp(2rem,5vw,3rem)] leading-[1.05] font-bold tracking-tight">{heading}</h1>
+				<p class="mt-4 text-lg text-muted">{lede}</p>
 			</header>
 
 			<slot />
 
-			<footer>
+			<footer class="mt-12">
 				<p class="xt-note"><a class="xt-link" href="/">&larr; Back to home</a></p>
 			</footer>
 		</main>
 	</body>
 </html>
-
-<style is:global>
-	.xt-trust-body {
-		margin: 0;
-		background: var(--xt-paper);
-		color: var(--xt-ink);
-		font-family: var(--font-sans);
-	}
-
-	.xt-trust-page {
-		max-width: 44rem;
-		margin-inline: auto;
-		padding: 2.5rem 1.25rem 4rem;
-	}
-
-	.xt-trust-page p {
-		line-height: 1.6;
-	}
-
-	/* The landing display scale is sized for a 67.5rem hero; this column is
-	   44rem, so step the headline size down. */
-	.xt-trust-page .xt-hero {
-		padding-top: 0;
-	}
-
-	.xt-trust-page .xt-hero h1 {
-		font-size: clamp(2rem, 5vw, 3rem);
-		font-stretch: var(--xt-heading-stretch);
-		line-height: 1.05;
-		letter-spacing: -0.025em;
-	}
-
-	.xt-trust-page .xt-hero-lede {
-		margin-top: 1rem;
-	}
-
-	.xt-trust-page footer {
-		margin-top: 3rem;
-	}
-
-	@media (min-width: 40rem) {
-		.xt-trust-page {
-			padding: 3.5rem 1.5rem 5rem;
-		}
-	}
-</style>

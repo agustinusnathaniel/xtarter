@@ -1,29 +1,36 @@
 ---
-// One recorded CLI session with a copyable command and selectable text.
-import type { TerminalTranscript } from '@/data/terminal-transcripts'
+import type { TerminalTone, TerminalTranscript } from '@/data/terminal-transcripts'
 import CopyButton from './CopyButton.astro'
 
 interface Props {
   transcript: TerminalTranscript
+  home: boolean
 }
 
-const { transcript } = Astro.props
+const tones: Record<TerminalTone, string> = {
+  base: 'text-terminal-ink',
+  muted: 'text-terminal-dim',
+  accent: 'text-terminal-accent',
+  add: 'text-green-400',
+  patch: 'text-amber-400',
+  fail: 'text-red-400',
+}
+
+const { transcript, home } = Astro.props
 ---
 
-<div class="xt-tx">
-  <div class="xt-tx-cmd">
-    <code><span class="xt-tx-prompt" aria-hidden="true">$ </span>{transcript.command}</code>
+<div class="p-4 font-mono text-xs leading-[1.7] text-terminal-ink sm:px-5 sm:pb-6 sm:text-code">
+  <div class:list={['flex items-center justify-between gap-4', home ? 'mb-4 border-b border-terminal-line pb-4' : 'mb-2']}>
+    <code class="min-w-0 bg-transparent p-0 text-xs wrap-break-word text-inherit sm:text-sm"><span class="text-terminal-accent" aria-hidden="true">$ </span>{transcript.command}</code>
     <CopyButton text={transcript.command} />
   </div>
-  <div class="xt-tx-out">
-    {
-      transcript.lines.map((line) => (
-        <div class="xt-tl">
-          {line.map((segment) => (
-            <span class:list={[segment.tone && `xt-tone-${segment.tone}`]}>{segment.text}</span>
-          ))}
-        </div>
-      ))
-    }
+  <div class="min-h-[calc(var(--xt-tx-lines)*1lh)] overflow-x-auto">
+    {transcript.lines.map((line) => (
+      <div class:list={['min-h-lh', home ? 'whitespace-pre-wrap wrap-anywhere' : 'whitespace-pre']}>
+        {line.map((segment) => (
+          <span class={segment.tone && tones[segment.tone]}>{segment.text}</span>
+        ))}
+      </div>
+    ))}
   </div>
 </div>

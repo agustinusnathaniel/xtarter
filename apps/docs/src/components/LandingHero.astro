@@ -44,30 +44,38 @@ const product = entry.id === 'xtarterize' || entry.id === 'create-xtarter-app' |
   : undefined
 ---
 
-{home ? (
+{home || product ? (
   <div class="hero xt-hero">
-    <div class="xt-hero-head">
-      <StackIllustration />
-      <h1 id="_top" data-page-title>Start conformant. Stay conformant.</h1>
-      <p class="xt-hero-lede">
-        Give developers and coding agents one set of rules. xtarter brings the same linting,
-        Git hooks, and CI checks to new and existing JavaScript and TypeScript projects.
-      </p>
-    </div>
-    <ProductLinks />
-  </div>
-) : product ? (
-  <div class="hero xt-hero xt-product">
-    <div class="xt-hero-head">
+    <div class:list={[
+      'relative isolate text-center text-mint-ink before:absolute before:inset-y-0 before:inset-x-[calc(50%-50vw)] before:-z-10 before:bg-mint',
+      home ? 'pb-12 sm:pb-16' : 'pb-32',
+      home || entry.id === 'config' ? 'pt-6 lg:pt-10' : 'pt-12 lg:pt-20',
+    ]}>
+      {home && <StackIllustration />}
       {entry.id === 'config' && <ConfigIllustration />}
-      <h1 id="_top" data-page-title>{product.title}</h1>
-      <p class="xt-hero-lede">{product.lede}</p>
-      <div class="xt-hero-actions">
-        <a class="xt-btn xt-btn-primary" href={product.startHref}>{product.start}</a>
-        <a class="xt-btn xt-btn-ghost" href={product.guide}>{product.reference}</a>
-      </div>
+      <h1 id="_top" data-page-title class:list={[
+        'mx-auto font-bold text-inherit',
+        home ? 'text-display' : 'max-w-[18ch] text-product',
+      ]}>
+        {product ? product.title : (
+          <>Start conformant. <span class="block">Stay conformant.</span></>
+        )}
+      </h1>
+      <p class="mx-auto mt-5 max-w-[65ch] text-base leading-relaxed text-balance sm:text-lg">
+        {product?.lede ?? 'Give developers and coding agents one set of rules. xtarter brings the same linting, Git hooks, and CI checks to new and existing JavaScript and TypeScript projects.'}
+      </p>
+      {product && (
+        <div class="mt-7 flex flex-wrap justify-center gap-3">
+          <a class="xt-btn xt-btn-primary" href={product.startHref}>{product.start}</a>
+          <a class="xt-btn xt-btn-ghost" href={product.guide}>{product.reference}</a>
+        </div>
+      )}
     </div>
-    <product.Demo />
+    {product ? (
+      <div class="relative mx-auto -mt-20 max-w-demo"><product.Demo /></div>
+    ) : (
+      <ProductLinks />
+    )}
   </div>
 ) : (
   <DefaultHero />

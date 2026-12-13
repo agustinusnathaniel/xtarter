@@ -1,8 +1,4 @@
 ---
-// Closing call to action for landing pages: a large title, an optional note,
-// and whatever actions the page passes through the default slot (buttons
-// using `.xt-btn` + `.xt-btn-primary` / `.xt-btn-ghost`, or a CopyCommand).
-// Styling lives in apps/docs/src/styles/global.css (`.xt-band*`).
 interface Props {
   title: string
   note?: string
@@ -11,10 +7,10 @@ interface Props {
 const { title, note } = Astro.props
 ---
 
-<div class="xt-band not-content">
-  <h2 class="xt-band-title">{title}</h2>
-  {note && <p class="xt-band-note">{note}</p>}
-  <div class="xt-band-actions">
+<div class="not-content border-t border-line pt-12 lg:pt-20">
+  <h2 class="max-w-[20ch] text-[clamp(2rem,5vw,3.5rem)] leading-[1.02] font-bold tracking-[-0.03em] text-ink">{title}</h2>
+  {note && <p class="mt-4 max-w-[52ch] text-lg leading-relaxed text-pretty text-muted">{note}</p>}
+  <div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4 [&>div]:basis-[30rem]">
     <slot />
   </div>
 </div>

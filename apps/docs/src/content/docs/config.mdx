@@ -7,15 +7,14 @@ lastUpdated: false
 hero: {}
 ---
 
+import SectionHead from '@/components/SectionHead.astro'
 import ConfigGuideLinks from '@/components/ConfigGuideLinks.astro'
 import CtaBand from '@/components/CtaBand.astro'
 
-<div class="xt-section xt-section-split">
-  <div class="xt-section-head not-content">
-    <h2 class="xt-section-title" id="setup">Choose your setup</h2>
-    <p class="xt-section-lead">Start with the core rules. Add the layers for your framework and tests, then keep project-specific settings in your own config.</p>
+<div class="xt-section grid items-start gap-x-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+  <SectionHead layout="split" id="setup" title="Choose your setup" lead="Start with the core rules. Add the layers for your framework and tests, then keep project-specific settings in your own config.">
     <p class="xt-note"><a class="xt-link" href="/config/guide/">Read the full setup and rules guide</a></p>
-  </div>
+  </SectionHead>
   <ConfigGuideLinks />
 </div>
 

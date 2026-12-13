@@ -13,12 +13,19 @@ import FeatureGrid from '@/components/FeatureGrid.astro'
 import CtaBand from '@/components/CtaBand.astro'
 
 <div class="xt-section"><SectionHead id="how-it-works" title="From the first scan to the final diff" lead="Run init to see which settings match your project. You choose what to apply." />
-<ol class="xt-pipeline">
-  <li class="xt-pipe"><span class="xt-pipe-name">Detect</span><p class="xt-pipe-desc">Profile the project: framework, bundler, package manager, existing configs.</p></li>
-  <li class="xt-pipe"><span class="xt-pipe-name">Resolve</span><p class="xt-pipe-desc">Map the profile to the conformance tasks that apply.</p></li>
-  <li class="xt-pipe"><span class="xt-pipe-name">Check</span><p class="xt-pipe-desc">Compare each file against the standard: new, patch, skip, or conflict.</p></li>
-  <li class="xt-pipe"><span class="xt-pipe-name">Plan</span><p class="xt-pipe-desc">Review the plan before anything is written.</p></li>
-  <li class="xt-pipe"><span class="xt-pipe-name">Apply</span><p class="xt-pipe-desc">Back up originals, then merge or rewrite configs.</p></li>
+<ol class="not-content grid list-inside list-decimal divide-y divide-line border-y border-line p-0 marker:font-mono marker:text-code marker:text-muted lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+  {[
+    ['Detect', 'Profile the project: framework, bundler, package manager, existing configs.'],
+    ['Resolve', 'Map the profile to the conformance tasks that apply.'],
+    ['Check', 'Compare each file against the standard: new, patch, skip, or conflict.'],
+    ['Plan', 'Review the plan before anything is written.'],
+    ['Apply', 'Back up originals, then merge or rewrite configs.'],
+  ].map(([name, description]) => (
+    <li class="min-w-0 py-5 tabular-nums lg:px-5 lg:py-6 lg:first:pl-0 lg:last:pr-0">
+      <strong class="mt-2 mb-1.5 block text-lg font-semibold text-ink">{name}</strong>
+      <p class="text-small leading-relaxed text-pretty text-muted">{description}</p>
+    </li>
+  ))}
 </ol>
 </div>
 
@@ -35,7 +42,7 @@ Task coverage is deepest for Vite, React, and TypeScript projects. Other stacks 
 </div>
 
 <div class="xt-section"><SectionHead id="task-groups" title="What it can manage" lead="Apply the whole set with init, or exactly one task with add. Everything else stays untouched." />
-<ul class="xt-link-cluster" aria-label="Task groups">
+<ul class="not-content mt-5 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-small" aria-label="Task groups">
   <li>Linting &amp; Formatting</li>
   <li>TypeScript</li>
   <li>Vite Plugins</li>
@@ -51,7 +58,7 @@ Task coverage is deepest for Vite, React, and TypeScript projects. Other stacks 
 <AllPackageManagers type="dlx" pkg="xtarterize@latest" args="init" title="Initialize conformance" />
 <AllPackageManagers type="dlx" pkg="xtarterize@latest" args="check" title="Check conformance" />
 <AllPackageManagers type="dlx" pkg="xtarterize@latest" args="diff" title="Preview changes" />
-<ul class="xt-link-cluster" aria-label="Related documentation">
+<ul class="not-content mt-5 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-small" aria-label="Related documentation">
   <li><a class="xt-link" href="/xtarterize/getting-started/">Getting Started</a></li>
   <li><a class="xt-link" href="/xtarterize/guide/cli/overview/">CLI Reference</a></li>
 </ul>

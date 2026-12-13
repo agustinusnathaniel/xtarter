@@ -3,7 +3,6 @@
 // (edit link, last updated, pagination); the splash landing pages also get
 // the site footer, the only place the trust pages and package links are
 // listed for people (agents find them through llms.txt).
-// Styling lives in global.css (`.xt-footer*`).
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro'
 
 const REPO_URL = 'https://github.com/agustinusnathaniel/xtarter'
@@ -46,21 +45,22 @@ const isExternal = (href: string) => href.startsWith('http')
 
 {
   isSplash && (
-    <footer class="xt-footer not-content">
-      <div class="xt-footer-brand">
-        <a class="xt-footer-name" href="/">
+    <footer class="not-content mt-section grid gap-10 border-t border-line pt-12 pb-6 text-small text-muted lg:grid-cols-[1fr_1.6fr] lg:gap-x-12">
+      <div>
+        <a class="font-heading text-xl font-bold font-stretch-(--xt-heading-stretch) tracking-[-0.03em] text-ink no-underline" href="/">
           xtarter
         </a>
-        <p class="xt-footer-tagline">Shared JavaScript and TypeScript conventions for developers and coding agents.</p>
+        <p class="mt-2.5 max-w-[34ch] text-pretty">Shared JavaScript and TypeScript conventions for developers and coding agents.</p>
       </div>
-      <nav class="xt-footer-nav" aria-label="Site">
+      <nav class="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-8" aria-label="Site">
         {COLUMNS.map((column) => (
-          <div class="xt-footer-col">
-            <h2 class="xt-footer-heading">{column.heading}</h2>
-            <ul>
+          <div>
+            <h2 class="mb-3 text-sm font-semibold text-ink">{column.heading}</h2>
+            <ul class="grid list-none gap-2 p-0">
               {column.links.map((link) => (
                 <li>
                   <a
+                    class="text-inherit no-underline hover:text-ink"
                     href={link.href}
                     {...(isExternal(link.href) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                   >
@@ -72,8 +72,8 @@ const isExternal = (href: string) => href.startsWith('http')
           </div>
         ))}
       </nav>
-      <p class="xt-footer-legal">
-        MIT licensed. Built by <a href="https://agustinusnathaniel.com/" target="_blank" rel="noopener noreferrer">Agustinus Nathaniel</a>.
+      <p class="col-span-full border-t border-line pt-6 text-sm">
+        MIT licensed. Built by <a class="text-inherit underline underline-offset-3 hover:text-ink" href="https://agustinusnathaniel.com/" target="_blank" rel="noopener noreferrer">Agustinus Nathaniel</a>.
       </p>
     </footer>
   )

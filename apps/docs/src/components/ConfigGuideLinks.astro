@@ -15,10 +15,10 @@ const sections = [
 
 <nav class="config-guide not-content" aria-label="Setup and rules">
   {sections.map(([id, name, description]) => (
-    <a id={id} href={`/config/guide/#${id}`}>
-      <strong>{name}</strong>
-      <span>{description}</span>
-      <Icon name="right-arrow" />
+    <a class="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-t border-line py-4 text-muted no-underline" id={id} href={`/config/guide/#${id}`}>
+      <strong class="text-lg font-semibold text-ink group-hover:text-brand group-focus-visible:text-brand">{name}</strong>
+      <span class="text-small leading-relaxed">{description}</span>
+      <Icon name="right-arrow" class="col-start-2 row-span-2 row-start-1" />
     </a>
   ))}
 </nav>
@@ -37,31 +37,3 @@ const sections = [
   followGuideBookmark()
   window.addEventListener('hashchange', followGuideBookmark)
 </script>
-
-<style>
-  a {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 0.25rem 1rem;
-    padding: 1rem 0;
-    border-top: 1px solid var(--xt-line);
-    text-decoration: none;
-    color: var(--xt-muted);
-  }
-  strong {
-    color: var(--xt-ink);
-    font-size: 1.125rem;
-    font-weight: 600;
-  }
-  span {
-    font-size: 0.9375rem;
-    line-height: 1.5;
-  }
-  a :global(svg) {
-    grid-area: 1 / 2 / 3;
-  }
-  a:is(:hover, :focus-visible) strong {
-    color: var(--xt-accent-ink);
-  }
-</style>
