@@ -535,6 +535,10 @@ html:has(.xt-hero) header.header {
   padding-bottom: 8rem;
 }
 
+.xt-product:has(.xt-quickstart) .xt-hero-head {
+  padding-top: clamp(1.5rem, 3vw, 3rem);
+}
+
 .xt-product h1 {
   max-width: 24ch;
   margin: auto;
@@ -554,13 +558,15 @@ html:has(.xt-hero) header.header {
 }
 
 .xt-picker,
+.xt-quickstart,
 .xt-terminal-figure {
   margin: 0 auto;
   max-width: 46rem;
   min-width: 0;
 }
 
-.xt-picker {
+.xt-picker,
+.xt-quickstart {
   border-radius: var(--xt-radius);
   background: var(--xt-paper);
   border: 1px solid var(--xt-line-strong);
@@ -583,13 +589,13 @@ html:has(.xt-hero) header.header {
   min-height: 3.2em;
 }
 
-:is(.xt-review, .xt-picker) [role="tablist"] {
+:is(.xt-review, .xt-picker, .xt-quickstart) [role="tablist"] {
   margin: 0;
   padding-inline: 0.5rem;
   border-bottom: 1px solid var(--xt-line);
 }
 
-:is(.xt-review, .xt-picker) .tab > [role="tab"] {
+:is(.xt-review, .xt-picker, .xt-quickstart) .tab > [role="tab"] {
   padding: 0.95rem clamp(0.5rem, 1.3vw, 1rem);
   font-size: clamp(0.8rem, 1.1vw, 0.94rem);
   white-space: nowrap;
@@ -599,12 +605,12 @@ html:has(.xt-hero) header.header {
   font-weight: 520;
 }
 
-:is(.xt-review, .xt-picker) .tab > [aria-selected="true"] {
+:is(.xt-review, .xt-picker, .xt-quickstart) .tab > [aria-selected="true"] {
   color: var(--xt-ink);
   border-color: var(--xt-accent);
 }
 
-:is(.xt-review, .xt-picker) [role="tabpanel"] {
+:is(.xt-review, .xt-picker, .xt-quickstart) [role="tabpanel"] {
   margin-top: 0;
 }
 
@@ -1690,12 +1696,12 @@ html:has(.xt-hero) header.header {
 
 /* Keep all examples readable when the Starlight tab script is disabled. */
 @media (scripting: none) {
-  :is(.xt-hero, .xt-section, .xt-quickstart) .tablist-wrapper,
+  :is(.xt-hero, .xt-section) .tablist-wrapper,
   .xt-copy {
     display: none;
   }
 
-  :is(.xt-hero, .xt-section, .xt-quickstart) [role="tabpanel"][hidden] {
+  :is(.xt-hero, .xt-section) [role="tabpanel"][hidden] {
     display: block;
     margin-top: 1.5rem;
     border-top: 1px solid var(--xt-line-strong);

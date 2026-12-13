@@ -1,5 +1,7 @@
 ---
 import DefaultHero from '@astrojs/starlight/components/Hero.astro'
+import ConfigIllustration from './ConfigIllustration.astro'
+import ConfigQuickStart from './ConfigQuickStart.astro'
 import HeroTerminal from './HeroTerminal.astro'
 import ProductLinks from './ProductLinks.astro'
 import StackIllustration from './StackIllustration.astro'
@@ -11,20 +13,33 @@ const products = {
     lede: 'Choose Next.js or Vite. create-xtarter-app sets up strict TypeScript, linting, Git hooks, CI, and agent skills before your first commit.',
     start: 'Scaffold a project',
     reference: 'Browse templates',
-    guide: 'templates',
+    startHref: '/create-xtarter-app/getting-started/',
+    guide: '/create-xtarter-app/guide/templates/',
+    Demo: TemplatePicker,
   },
   xtarterize: {
     title: 'Bring your repo up to standard.',
     lede: 'xtarterize checks your JavaScript or TypeScript project, shows you the diff, and applies the changes you approve. Run checks in CI to catch drift.',
     start: 'Check your project',
     reference: 'CLI reference',
-    guide: 'cli/overview',
+    startHref: '/xtarterize/getting-started/',
+    guide: '/xtarterize/guide/cli/overview/',
+    Demo: HeroTerminal,
+  },
+  config: {
+    title: 'One set of rules for every repo.',
+    lede: 'Share lint and formatting rules across JavaScript and TypeScript projects. Extend @xtarter/config in Biome, Oxlint, or Oxfmt and keep your local overrides.',
+    start: 'Read the setup guide',
+    startHref: '/config/guide/',
+    reference: 'Browse layers',
+    guide: '/config/guide/#layers',
+    Demo: ConfigQuickStart,
   },
 }
 
 const { entry } = Astro.locals.starlightRoute
 const home = entry.id === 'index' || Astro.url.pathname === '/'
-const product = entry.id === 'xtarterize' || entry.id === 'create-xtarter-app'
+const product = entry.id === 'xtarterize' || entry.id === 'create-xtarter-app' || entry.id === 'config'
   ? products[entry.id]
   : undefined
 ---
@@ -44,18 +59,15 @@ const product = entry.id === 'xtarterize' || entry.id === 'create-xtarter-app'
 ) : product ? (
   <div class="hero xt-hero xt-product">
     <div class="xt-hero-head">
+      {entry.id === 'config' && <ConfigIllustration />}
       <h1 id="_top" data-page-title>{product.title}</h1>
       <p class="xt-hero-lede">{product.lede}</p>
       <div class="xt-hero-actions">
-        <a class="xt-btn xt-btn-primary" href={`/${entry.id}/getting-started/`}>{product.start}</a>
-        <a class="xt-btn xt-btn-ghost" href={`/${entry.id}/guide/${product.guide}/`}>{product.reference}</a>
+        <a class="xt-btn xt-btn-primary" href={product.startHref}>{product.start}</a>
+        <a class="xt-btn xt-btn-ghost" href={product.guide}>{product.reference}</a>
       </div>
     </div>
-    {entry.id === 'xtarterize' ? (
-      <HeroTerminal />
-    ) : (
-      <TemplatePicker />
-    )}
+    <product.Demo />
   </div>
 ) : (
   <DefaultHero />

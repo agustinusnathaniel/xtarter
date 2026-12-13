@@ -1,0 +1,67 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+
+const sections = [
+  ['biome', 'Biome', 'Lint and format with one tool.'],
+  ['oxlint', 'Oxlint', 'Combine core lint rules with framework presets.'],
+  ['oxfmt', 'Oxfmt', 'Use single quotes and consistent import groups.'],
+  ['vite', 'Vite+', 'Configure linting and formatting in vite.config.ts.'],
+  ['shared-rules', 'Shared rules', 'See which conventions the presets enforce.'],
+  ['layers', 'Framework layers', 'Find the layers that match your stack.'],
+  ['opt-in-oxlint-layers', 'Opt-in Oxlint layers', 'Add stricter checks for types, tests, and agent shortcuts.'],
+  ['versioning', 'Versioning', 'Know when an upgrade can introduce new lint errors.'],
+]
+---
+
+<nav class="config-guide not-content" aria-label="Setup and rules">
+  {sections.map(([id, name, description]) => (
+    <a id={id} href={`/config/guide/#${id}`}>
+      <strong>{name}</strong>
+      <span>{description}</span>
+      <Icon name="right-arrow" />
+    </a>
+  ))}
+</nav>
+
+<script>
+  // Old /config/#section bookmarks open the same section of the guide.
+  // Without scripting, the fragment points at its corresponding link above.
+  function followGuideBookmark() {
+    const link = document.getElementById(location.hash.slice(1))
+    if (link instanceof HTMLAnchorElement && link.matches('.config-guide > a')) {
+      const destination = new URL(link.href)
+      destination.search = location.search
+      location.replace(destination)
+    }
+  }
+  followGuideBookmark()
+  window.addEventListener('hashchange', followGuideBookmark)
+</script>
+
+<style>
+  a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--xt-line);
+    text-decoration: none;
+    color: var(--xt-muted);
+  }
+  strong {
+    color: var(--xt-ink);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  span {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  a :global(svg) {
+    grid-area: 1 / 2 / 3;
+  }
+  a:is(:hover, :focus-visible) strong {
+    color: var(--xt-accent-ink);
+  }
+</style>

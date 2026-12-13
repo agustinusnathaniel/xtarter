@@ -268,6 +268,10 @@ export default defineConfig({
               label: 'Overview',
               link: '/config/',
             },
+            {
+              label: 'Setup and rules',
+              link: '/config/guide/',
+            },
           ],
           label: '@xtarter/config',
         },
