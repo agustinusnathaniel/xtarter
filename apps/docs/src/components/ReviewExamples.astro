@@ -1,0 +1,75 @@
+---
+import { Icon, TabItem, Tabs } from '@astrojs/starlight/components'
+
+const examples = [
+  {
+    topic: 'Formatting',
+    question: 'Can we stick to single quotes?',
+    file: 'checkout.ts',
+    lines: [
+      ' export function checkout() {',
+      '-  return redirect("/payment");',
+      "+  return redirect('/payment');",
+      ' }',
+    ],
+    answer: 'Let the formatter handle quote style across repos.',
+    href: '/config/',
+    label: 'See the presets',
+  },
+  {
+    topic: 'Agent setup',
+    question: 'Which checks should my agent run?',
+    file: 'AGENTS.md',
+    lines: [
+      ' ## Commands',
+      '+- **Lint**: `pnpm run lint`',
+      '+- **Typecheck**: `pnpm run typecheck`',
+      '+- **Test**: `pnpm run test`',
+    ],
+    answer: 'xtarterize can add project commands when AGENTS.md is missing.',
+    href: '/xtarterize/guide/tasks/overview/',
+    label: 'Explore the tasks',
+  },
+  {
+    topic: 'Config drift',
+    question: 'Did we lose incremental builds?',
+    file: 'tsconfig.json',
+    lines: [
+      '   "compilerOptions": {',
+      '+    "incremental": true,',
+      '+    "tsBuildInfoFile": ".tsbuildinfo",',
+      '     "strict": true',
+    ],
+    answer: 'Run xtarterize check in CI to flag drift before a pull request merges.',
+    href: '/xtarterize/guide/cli/overview/#check',
+    label: 'Check your repo',
+  },
+]
+---
+
+<div class="xt-review not-content min-w-0 rounded-panel border border-line-strong bg-panel ring-6 ring-ink/5">
+  <Tabs>
+    {examples.map((example) => (
+      <TabItem label={example.topic}>
+        <div class="p-4 sm:p-6">
+          <p class="flex gap-2.5 font-medium"><Icon name="comment" class="mt-1 shrink-0" />“{example.question}”</p>
+          <div class="my-5 rounded-control border border-line bg-paper pb-3 text-sm">
+            <div class="mb-3 flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-muted"><Icon name="document" />{example.file}</div>
+            {example.lines.map(line => (
+              <code class:list={[
+                'grid grid-cols-[2.25em_1fr] pr-2 font-mono text-xs leading-[2] wrap-anywhere whitespace-pre-wrap xl:text-sm xl:leading-[2]',
+                { 'bg-add/10 text-add': line[0] === '+', 'bg-del/10 text-del': line[0] === '-' },
+              ]}>
+                <span class="text-center">{line[0]}</span>{line.slice(1)}
+              </code>
+            ))}
+          </div>
+          <p class="flex min-h-[4.65em] gap-2.5 text-small leading-relaxed">
+            <Icon name="approve-check-circle" size="1.2rem" class="mt-0.5 shrink-0 text-brand" />
+            <span>{example.answer} <a class="xt-link block w-fit" href={example.href}>{example.label}</a></span>
+          </p>
+        </div>
+      </TabItem>
+    ))}
+  </Tabs>
+</div>

@@ -1,22 +1,26 @@
 ---
-// Shared landing-page section head: title + optional lead composed into one
-// `.xt-section-head` unit. All styling lives in
-// apps/docs/src/styles/global.css (`.xt-section-head`, `.xt-section-title`,
-// `.xt-section-lead`) - this component carries no scoped styles.
-//
-// Rhythm contract: a standalone SectionHead rendered directly in MDX gets a
-// top beat from global.css; when the page builder wraps the whole section in
-// `<div class="xt-section">...</div>`, the wrapper owns the beat instead.
-export interface Props {
+interface Props {
   title: string
   id?: string
   lead?: string
+  layout?: 'split' | 'story' | 'center'
 }
 
-const { title, id, lead } = Astro.props
+const { title, id, lead, layout } = Astro.props
 ---
 
-<div class="xt-section-head not-content">
-  <h2 class="xt-section-title" id={id}>{title}</h2>
-  {lead && <p class="xt-section-lead">{lead}</p>}
+<div class:list={[
+  'not-content min-w-0',
+  layout !== 'story' && 'mb-head',
+  layout === 'center' && 'text-center',
+  layout === 'split' && 'lg:sticky lg:top-[calc(var(--sl-nav-height)_+_2rem)] lg:mb-0',
+]}>
+  <h2 id={id} class:list={['xt-section-title', layout === 'story' && 'text-[clamp(2rem,4.35vw,3.5rem)]']}>{title}</h2>
+  {lead && (
+    <p class:list={[
+      'mt-4 max-w-[58ch] text-lg leading-relaxed text-pretty text-muted',
+      layout === 'center' && 'mx-auto text-balance',
+    ]}>{lead}</p>
+  )}
+  <slot />
 </div>

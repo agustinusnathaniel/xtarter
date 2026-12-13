@@ -1,0 +1,14 @@
+---
+import DefaultSiteTitle from '@astrojs/starlight/components/SiteTitle.astro'
+
+const { hasSidebar } = Astro.locals.starlightRoute
+---
+
+<DefaultSiteTitle />
+{!hasSidebar && (
+  <nav aria-label="Packages" class="ml-10 hidden items-center gap-6 text-sm font-medium min-[68rem]:flex">
+    <a class="text-muted no-underline hover:text-brand" href="/create-xtarter-app/">create-xtarter-app</a>
+    <a class="text-muted no-underline hover:text-brand" href="/xtarterize/">xtarterize</a>
+    <a class="text-muted no-underline hover:text-brand" href="/config/">@xtarter/config</a>
+  </nav>
+)}

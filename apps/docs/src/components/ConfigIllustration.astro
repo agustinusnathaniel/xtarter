@@ -1,0 +1,45 @@
+<svg class="mx-auto mb-6 block h-auto w-full max-w-[35rem]" viewBox="0 0 620 142" fill="none" aria-hidden="true">
+  <defs>
+    <pattern id="config-dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="7" r="1" fill="var(--xt-art-trace)" />
+    </pattern>
+    <g id="config-file" stroke="var(--xt-art-trace)" stroke-width="1.4">
+      <rect x="-27" y="-29" width="54" height="66" rx="10" fill="var(--xt-art-block)" />
+      <rect x="-27" y="-34" width="54" height="66" rx="10" fill="var(--xt-art-surface)" />
+    </g>
+    <g id="config-wire">
+      <path d="M0 71h252M120 71l37-37q6-6 16-6h34M120 71l37 37q6 6 16 6h34" stroke="var(--xt-art-trace)" stroke-width="1.5" />
+      <g fill="#16a34a" stroke="var(--color-mint)" stroke-width="3">
+        <circle cx="120" cy="71" r="5" />
+        <circle cx="207" cy="28" r="5" />
+        <circle cx="207" cy="114" r="5" />
+      </g>
+    </g>
+  </defs>
+  <rect width="620" height="142" fill="url(#config-dots)" opacity=".65" />
+  <use href="#config-wire" />
+  <use href="#config-wire" transform="translate(620 0) scale(-1 1)" />
+  <g stroke="var(--color-mint-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(66 71) rotate(-8)">
+      <use href="#config-file" />
+      <path d="M-5 -14c-10 0 0 13-10 13 10 0 0 13 10 13M5 -14c10 0 0 13 10 13-10 0 0 13-10 13" />
+    </g>
+    <g transform="translate(554 71) rotate(8)">
+      <use href="#config-file" />
+      <path d="m-12 -1 8 8 16-18" />
+    </g>
+  </g>
+  <g transform="translate(310 66)">
+    <rect x="-62" y="-48" width="124" height="110" rx="26" fill="#166534" />
+    <rect x="-62" y="-54" width="124" height="110" rx="26" fill="#15803d" />
+    <rect x="-62" y="-60" width="124" height="110" rx="26" fill="#16a34a" stroke="#15803d" />
+    <rect x="-58" y="-56" width="116" height="102" rx="23" stroke="#86efac" stroke-opacity=".6" />
+    <path d="M-34-28h68M-34-5h68M-34 18h68" stroke="#14532d" stroke-width="6" stroke-linecap="round" />
+    {[-16, 18, -4].map((x, index) => (
+      <g transform={`translate(${x} ${index * 23 - 28})`}>
+        <circle cy="2" r="9" fill="#166534" />
+        <circle r="8" fill="white" />
+      </g>
+    ))}
+  </g>
+</svg>

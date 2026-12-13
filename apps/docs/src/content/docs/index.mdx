@@ -1,63 +1,54 @@
 ---
 title: xtarter
-description: Start conformant, stay conformant. Scaffold a JavaScript or TypeScript project on a strict baseline, or bring an existing repo up to it, with every change previewed first.
+description: Give developers and coding agents shared JavaScript and TypeScript conventions. Start a new project, update an existing repo, or use the lint and format presets directly.
 template: splash
 editUrl: false
 lastUpdated: false
-hero:
-  # Presence flag only. This route's hero is rendered by
-  # src/components/LandingHero.astro (wired in astro.config.ts), which
-  # hardcodes the composition; no hero data is read from this file. Keep
-  # the key present and empty: Starlight sets data-has-hero on the page
-  # root from its presence, activating the splash canvas in global.css.
-  {}
+hero: {}
 ---
 
 import SectionHead from '@/components/SectionHead.astro'
-import ToolSplit from '@/components/ToolSplit.astro'
+import ReviewExamples from '@/components/ReviewExamples.astro'
+import TemplateGallery from '@/components/TemplateGallery.astro'
+import HeroTerminal from '@/components/HeroTerminal.astro'
 import PlanFiles from '@/components/PlanFiles.astro'
 import FeatureGrid from '@/components/FeatureGrid.astro'
-import TemplateGallery from '@/components/TemplateGallery.astro'
 import CopyCommand from '@/components/CopyCommand.astro'
 import CtaBand from '@/components/CtaBand.astro'
 
-<div class="xt-section">
-  <SectionHead id="two-tools" title="Two ways to get conformant" lead="A new project and a five-year-old repo end up on the same baseline, so every project you open is set up the same way." />
-  <ToolSplit />
+<div class="xt-section mt-0 grid items-center gap-10 border-t border-line pt-section lg:grid-cols-2 lg:gap-16" id="stay-conformant">
+  <SectionHead layout="story" id="review" title="Keep code review about the product." lead="Which quotes should we use? How do we run tests? Put those answers in the repo so developers and coding agents can focus on how a feature should work." />
+  <ReviewExamples />
 </div>
 
-<div class="xt-section xt-section-split">
-  <SectionHead id="what-lands" title="What lands in your repo" lead="A dry run on a fresh Vite + React app plans 20 tasks across 25 files. Each one settles a question your team would otherwise argue about in review." />
+<div class="xt-section">
+  <SectionHead layout="center" id="two-tools" title="Start fresh or check an existing repo" lead="Create a project from a template or preview changes to your current setup. Copy the command to run it locally." />
+  <HeroTerminal home />
+</div>
+
+<div class="xt-section grid items-start gap-x-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+  <SectionHead layout="split" id="what-lands" title="See which files change" lead="In this Vite + React example, xtarterize plans 20 tasks across 25 files. It changes configuration and leaves your application code alone." />
   <PlanFiles />
 </div>
 
 <div class="xt-section">
-  <SectionHead id="safety" title="Nothing is written until you approve it" />
+  <SectionHead id="safety" title="Keep control of the changes" />
   <FeatureGrid items={[
-    { title: 'Preview the whole plan', body: 'init --dry-run prints every task and per-file diff without writing any config files.' },
-    { title: 'You approve every write', body: 'init asks before it applies, and conflicts surface instead of overwriting your configs.' },
-    { title: 'Backups before every change', body: 'Originals are copied to .xtarterize/backups/ first, and undo restores the last run.' },
+    { title: 'Preview the whole plan', body: 'Run xtarterize diff to see proposed changes before you apply them.' },
+    { title: 'Choose what to apply', body: 'Select individual tasks during init. Review conflicts and keep settings you chose.' },
+    { title: 'Backups before every change', body: 'xtarterize backs up modified files. Use undo to roll back a run or restore to recover a single file.' },
   ]} />
 </div>
 
 <div class="xt-section">
-  <SectionHead id="stay-conformant" title="Stay conformant" lead="Configs drift as tools upgrade and teammates come and go. Catch it before it merges, then pull the repo back to the baseline." />
-  <FeatureGrid items={[
-    { title: 'Fail the build on drift', body: 'check exits non-zero when a repo falls out of conformance, so a CI step fails the pull request that introduced the drift.' },
-    { title: 'Bring it back with sync', body: 'sync offers only the tasks that drifted, with the same dry run, approval, and undo as init.' },
-    { title: 'Only what drifted changes', body: 'Tasks that already conform are skipped, so a run touches only the files that fell out of line.' },
-  ]} />
-</div>
-
-<div class="xt-section">
-  <SectionHead id="starter-templates" title="Four templates that start conformant" lead="Next.js or Vite with React, styled with Chakra UI or Tailwind CSS. Each one ships Biome, strict TypeScript, Git hooks, GitHub Actions workflows, VS Code settings, and agent skills before your first commit." />
+  <SectionHead id="starter-templates" title="Pick a React starter" lead="Choose Next.js or Vite with Chakra UI or Tailwind CSS. Each starter includes strict TypeScript, Biome, Git hooks, CI, and agent skills." />
   <TemplateGallery />
-  <p class="xt-note">Pass the flag to skip the template prompt, or browse <a class="xt-link" href="https://github.com/agustinusnathaniel?tab=repositories&q=&type=source" target="_blank" rel="noopener noreferrer" data-umami-event="github_browse_click">all source repositories on GitHub</a>.</p>
+  <p class="xt-note">Use a template flag to skip the prompt, or <a class="xt-link" href="/create-xtarter-app/" data-umami-event="band_cta_browse">build your command</a>.</p>
 </div>
 
 <div class="xt-section" id="get-started">
-  <CtaBand title="How conformant is your repo?" note="check scores your repo against the baseline and changes nothing. Use npx, yarn dlx, or bunx if you prefer.">
+  <CtaBand title="Check your repo for drift" note="Run a conformance audit, then use xtarterize sync to bring outdated settings back in line.">
     <CopyCommand command="pnpx xtarterize@latest check" />
-    <a class="xt-link" href="/create-xtarter-app/" data-umami-event="band_cta_browse">Or start a new project from a template</a>
+    <a class="xt-link" href="/xtarterize/getting-started/">Read the xtarterize guide</a>
   </CtaBand>
 </div>

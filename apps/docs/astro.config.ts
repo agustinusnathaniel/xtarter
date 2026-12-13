@@ -95,6 +95,7 @@ export default defineConfig({
         Footer: './src/components/StarlightFooter.astro',
         Head: './src/components/StarlightHead.astro',
         Hero: './src/components/LandingHero.astro',
+        SiteTitle: './src/components/SiteTitle.astro',
       },
       // favicon: '/favicon.svg',
       customCss: ['./src/styles/global.css'],
@@ -266,6 +267,10 @@ export default defineConfig({
             {
               label: 'Overview',
               link: '/config/',
+            },
+            {
+              label: 'Setup and rules',
+              link: '/config/guide/',
             },
           ],
           label: '@xtarter/config',

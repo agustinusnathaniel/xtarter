@@ -3,7 +3,7 @@
 // `xtarterize init --dry-run` against test/fixtures/react-vite-tailwind
 // (xtarterize v2.0.4), with GitHub-style diffstat blocks. Counts are copied
 // from the run's "Files to change" table; re-run and update when tasks
-// change. Styling lives in global.css (`.xt-plan*`).
+// change. Styling uses Tailwind utilities in this file.
 interface PlanFile {
   path: string
   action: 'create' | 'modify'
@@ -41,26 +41,26 @@ const blocks = (file: PlanFile) => {
 }
 ---
 
-<div class="xt-plan not-content">
-  <ul class="xt-plan-list" aria-label="Files planned by xtarterize init --dry-run">
+<div class="overflow-hidden rounded-panel border border-solid border-line bg-panel not-content">
+  <ul class="m-0 list-none divide-y divide-solid divide-line p-0" aria-label="Files planned by xtarterize init --dry-run">
     {
       FILES.map((file) => (
-        <li class="xt-plan-row">
-          <span class:list={['xt-plan-glyph', `is-${file.action}`]} aria-hidden="true">
+        <li class="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-[0.85rem] px-row py-row-y md:grid-cols-[1rem_12.5rem_minmax(0,1fr)_auto]">
+          <span class:list={['font-mono font-bold', file.action === 'create' ? 'text-add' : 'text-patch']} aria-hidden="true">
             {file.action === 'create' ? '+' : '~'}
           </span>
-          <span class="xt-plan-file">
-            <code class="xt-plan-path">{file.path}</code>
+          <span class="flex min-w-0 flex-col gap-[0.2rem] md:contents">
+            <code class="wrap-anywhere bg-transparent p-0 font-mono text-sm text-ink">{file.path}</code>
             <span class="sr-only">{file.action === 'create' ? '(new file)' : '(modified)'}</span>
-            <span class="xt-plan-what">{file.what}</span>
+            <span class="text-sm leading-[1.45] text-muted">{file.what}</span>
           </span>
-          <span class="xt-plan-stat">
-            <span class="xt-plan-num">
-              <span class="is-add">+{file.added}</span> <span class="is-del">-{file.removed}</span>
+          <span class="flex items-center gap-[0.6rem]">
+            <span class="font-mono text-[0.8125rem] whitespace-nowrap tabular-nums">
+              <span class="text-add">+{file.added}</span> <span class="text-del">-{file.removed}</span>
             </span>
-            <span class="xt-plan-blocks" aria-hidden="true">
+            <span class="flex gap-0.5 max-[30rem]:hidden" aria-hidden="true">
               {blocks(file).map((kind) => (
-                <span class={`is-${kind}`} />
+                <span class:list={['size-2 rounded-[2px]', kind === 'add' ? 'bg-add' : kind === 'del' ? 'bg-del' : 'bg-line-strong']} />
               ))}
             </span>
           </span>
@@ -68,10 +68,10 @@ const blocks = (file: PlanFile) => {
       ))
     }
   </ul>
-  <p class="xt-plan-total">
+  <p class="m-0 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-solid border-line bg-panel-2 px-row py-row-y text-sm text-muted">
     <span>…and {TOTAL.files - shownFiles} more files</span>
-    <span class="xt-plan-num">
-      <span class="is-add">+{TOTAL.added}</span> <span class="is-del">-{TOTAL.removed}</span> across {TOTAL.files} files
+    <span class="font-mono text-[0.8125rem] whitespace-nowrap tabular-nums">
+      <span class="text-add">+{TOTAL.added}</span> <span class="text-del">-{TOTAL.removed}</span> across {TOTAL.files} files
     </span>
   </p>
 </div>
