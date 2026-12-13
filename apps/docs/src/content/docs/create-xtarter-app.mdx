@@ -13,19 +13,19 @@ import SectionHead from '@/components/SectionHead.astro'
 import Checklist from '@/components/Checklist.astro'
 import CtaBand from '@/components/CtaBand.astro'
 
-<div class="xt-section"><SectionHead id="whats-included" title="One baseline, four ways" lead="Every template starts from the same production baseline." />
+<div class="xt-section"><SectionHead id="whats-included" title="What ships with every starter" lead="Switch frameworks or styling libraries without changing how your team checks code." />
 <Checklist items={['Biome lint + format', 'TypeScript strict mode', 'Git hooks + GitHub Actions workflows', 'VS Code settings + recommended extensions', 'Agent skills for AI editors']} />
 </div>
 
-<div class="xt-section"><SectionHead id="templates" title="The templates" lead="Next.js or Vite with React, styled with Chakra UI or Tailwind CSS." />
+<div class="xt-section"><SectionHead id="templates" title="Compare the four templates" lead="Open a source repository to inspect the starter, or pass its flag to skip the template prompt." />
 <TemplateGallery />
 </div>
 
-<div class="xt-section"><SectionHead id="quick-start" title="Quick start" lead="Scaffold a new project in one command." />
+<div class="xt-section"><SectionHead id="quick-start" title="Create your project" lead="Run the command with your package manager and follow the prompts to choose a name and template." />
 <AllPackageManagers type="create" pkg="xtarter-app@latest" />
 </div>
 
-<div class="xt-section"><CtaBand title="Start conformant. Stay conformant." note="When standards move, xtarterize brings the scaffold up to date.">
+<div class="xt-section"><CtaBand title="Keep the project in sync" note="As your project grows, use xtarterize to check for missing settings and review updates.">
   <a class="xt-btn xt-btn-primary" href="/xtarterize/getting-started/" data-umami-event="band_cta_init">Run xtarterize init</a>
   <a class="xt-btn xt-btn-ghost" href="/xtarterize/" data-umami-event="band_cta_about_xtz">About xtarterize</a>
 </CtaBand></div>

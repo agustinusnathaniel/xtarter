@@ -14,6 +14,7 @@ const COLUMNS = [
     links: [
       { label: 'xtarterize', href: '/xtarterize/' },
       { label: 'create-xtarter-app', href: '/create-xtarter-app/' },
+      { label: '@xtarter/config', href: '/config/' },
       { label: 'Changelog', href: '/xtarterize/changelog/' },
       { label: 'Blog', href: '/blog/' },
     ],
@@ -50,7 +51,7 @@ const isExternal = (href: string) => href.startsWith('http')
         <a class="xt-footer-name" href="/">
           xtarter
         </a>
-        <p class="xt-footer-tagline">Production-grade starters and conformance tooling for JavaScript and TypeScript.</p>
+        <p class="xt-footer-tagline">Shared JavaScript and TypeScript conventions for developers and coding agents.</p>
       </div>
       <nav class="xt-footer-nav" aria-label="Site">
         {COLUMNS.map((column) => (

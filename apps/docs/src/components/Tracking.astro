@@ -43,18 +43,13 @@ function isTrackedDomain(hostname: string): boolean {
 document.addEventListener('click', (e) => {
   const target = e.target as HTMLElement;
 
-  // Hero CTA clicks. The three landing heroes are rendered by the LandingHero
-  // override (tracked by text here); DefaultHero routes like 404 still read
-  // their CTAs from YAML frontmatter, which can't carry data attributes.
+  // Track landing destinations independently of the labels and nested icons.
   const heroLink = target.closest('.hero a');
   if (heroLink) {
-    const text = getText(heroLink);
-    // "Start with a template" (home hero primary) and "Browse Templates"
-    // (create-xtarter-app hero secondary) both lead to the template flow;
-    // keep both mapped to hero_cta_browse so the funnel is unchanged.
-    if (text.includes('Browse Templates') || text.includes('Start with a template')) track('hero_cta_browse');
-    else if (text.includes('Get Started')) track('hero_cta_get_started');
-    else if (text.includes('View CLI Reference')) track('hero_cta_cli_reference');
+    const href = heroLink.getAttribute('href');
+    if (href === '/create-xtarter-app/' || href === '/create-xtarter-app/guide/templates/') track('hero_cta_browse');
+    else if (href === '/xtarterize/guide/cli/overview/') track('hero_cta_cli_reference');
+    else if (href?.endsWith('/getting-started/') || getText(heroLink).includes('Get Started')) track('hero_cta_get_started');
     return;
   }
 

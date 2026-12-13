@@ -37,13 +37,12 @@
 }
 
 :root {
+  --xt-heading-stretch: 100%;
   --sl-font: var(--font-sans);
   --sl-font-mono: var(--font-mono);
 }
 
-/* Every heading on the site (landing, docs, wordmark, footer) uses one
-   Mona Sans width, --xt-heading-stretch; only size and weight change.
-   Body text stays at the normal 100% width. */
+/* Use the normal width of Mona Sans throughout the docs. */
 h1,
 h2,
 h3,
@@ -52,6 +51,7 @@ h5,
 h6 {
   font-family: var(--font-heading);
   font-stretch: var(--xt-heading-stretch);
+  text-wrap: balance;
   letter-spacing: -0.01em;
 }
 
@@ -60,7 +60,6 @@ h6 {
 .site-title {
   gap: 0.6rem;
   font-family: var(--font-heading);
-  font-stretch: var(--xt-heading-stretch);
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--sl-color-white);
@@ -112,21 +111,19 @@ h6 {
   --xt-term-fail: #f87171;
   --xt-term-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   /* UI */
-  --xt-focus: #16a34a;
+  --xt-focus: #15803d;
   --xt-radius: 14px;
   --xt-radius-sm: 8px;
   /* Motion */
   --xt-ease: ease-out;
   --xt-dur-hover: 160ms;
   --xt-dur-press: 100ms;
-  /* The single heading width (Mona Sans width axis). */
-  --xt-heading-stretch: 112%;
   /* Layout scale (landing pages). One gutter for header and content, one
      section beat, one panel padding: every page edge and every panel
      interior comes from these four values. */
-  --xt-container: 67.5rem;
+  --xt-container: 72rem;
   --xt-gutter: clamp(1.25rem, 5vw, 3rem);
-  --xt-section-space: clamp(5rem, 11vw, 8.5rem);
+  --xt-section-space: clamp(4rem, 8vw, 7rem);
   --xt-head-space: clamp(1.75rem, 3.5vw, 2.75rem);
   --xt-panel-pad: clamp(1.5rem, 3.5vw, 2.5rem);
   --xt-row-pad: 1rem clamp(1.1rem, 2.5vw, 1.5rem);
@@ -152,10 +149,30 @@ h6 {
   --xt-focus: #4ade80;
 }
 
+/* Keep reading surfaces quieter than the landing pages. */
+:root[data-has-sidebar] {
+  --sl-color-bg-nav: var(--xt-paper);
+  --sl-color-bg-sidebar: var(--xt-panel);
+}
+
+.sidebar-content a[aria-current="page"] {
+  color: var(--xt-accent-ink);
+  background: var(--xt-art-mint);
+}
+
+.sl-markdown-content p {
+  text-wrap: pretty;
+}
+
 /* Landing (splash) pages get the canvas token; docs pages keep Starlight's
    own surfaces (which resolve to the same zinc values). */
 html[data-has-hero]:not([data-has-sidebar]) main {
   background: var(--xt-paper);
+}
+
+.xt-trust-page .xt-hero-lede {
+  color: var(--xt-muted);
+  font-size: 1.125rem;
 }
 
 /* Splash gutters: content panels use the shared gutter, and the header's
@@ -214,7 +231,6 @@ body {
    Starlight's anchor-link wrapper. */
 h2.xt-section-title {
   font-family: var(--font-heading);
-  font-stretch: var(--xt-heading-stretch);
   font-weight: 650;
   font-size: clamp(1.75rem, 3.4vw, 2.5rem);
   line-height: 1.08;
@@ -304,72 +320,361 @@ h2.xt-section-title {
   }
 }
 
-/* ============================================
-   HERO
-   Headline on its own row (display width), lede + actions beneath, then
-   the terminal at full container width.
-   ============================================ */
-
-.xt-hero {
-  padding: clamp(3rem, 9vw, 7rem) 0 0;
+/* Splash navigation and the illustrated hero share one surface. */
+:root {
+  --xt-art-mint: #eef9f1;
+  --xt-art-green-ink: #103c28;
+  --xt-art-trace: #a4c8ac;
+  --xt-art-surface: #fff;
+  --xt-art-block: #d9efe0;
+  --xt-art-side: #b6dec3;
 }
 
-.xt-hero h1 {
-  font-family: var(--font-heading);
-  font-stretch: var(--xt-heading-stretch);
-  font-weight: 700;
-  font-size: clamp(2.25rem, 8.2vw, 5.5rem);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
-  color: var(--xt-ink);
-  margin: 0;
+:root[data-theme="dark"] {
+  --xt-art-mint: #10231a;
+  --xt-art-green-ink: #e2fbea;
+  --xt-art-trace: #47765a;
+  --xt-art-surface: #244534;
+  --xt-art-block: #1c3628;
+  --xt-art-side: #254632;
 }
 
-.xt-h1-line {
-  display: block;
+html[data-has-hero]:has(.xt-hero) {
+  --sl-color-bg-nav: var(--xt-art-mint);
+  --sl-content-width: var(--xt-container);
 }
 
-/* Single-sentence product titles run longer; keep them a size down so
-   they hold two or three lines instead of five. */
-.xt-hero-xtz h1,
-.xt-hero-cxa h1 {
-  font-size: clamp(2.1rem, 6vw, 4rem);
-  line-height: 1.02;
-  max-width: 18ch;
+html:has(.xt-hero) .content-panel {
+  padding-top: 0;
 }
 
-.xt-hero-aside {
-  display: grid;
-  gap: 1.75rem;
-  margin-top: clamp(1.75rem, 3.5vw, 2.5rem);
+html:has(.xt-hero) header.header {
+  border-bottom-color: transparent;
 }
 
-@media (min-width: 56rem) {
-  .xt-hero-aside {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    column-gap: 3rem;
+/* On splash pages there is no mobile sidebar to host the theme picker. */
+@media (max-width: 49.99rem) {
+  html:has(.xt-hero) .right-group {
+    display: flex;
+  }
+
+  html:has(.xt-hero) .social-icons {
+    display: none;
+  }
+
+  html:has(.xt-hero) .title-wrapper {
+    margin-right: auto;
   }
 }
 
-.xt-hero-lede {
-  font-size: clamp(1.0625rem, 1.5vw, 1.1875rem);
-  line-height: 1.6;
-  color: var(--xt-muted);
-  max-width: 56ch;
+.xt-nav {
+  display: none;
+}
+
+@media (min-width: 68rem) {
+  .xt-nav {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-left: 2.5rem;
+  }
+
+  .xt-nav a {
+    font-size: 0.9rem;
+    font-weight: 530;
+    color: var(--xt-muted);
+    text-decoration: none;
+  }
+
+  .xt-nav a:hover {
+    color: var(--xt-accent-ink);
+  }
+}
+
+.xt-hero-head {
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+  padding: clamp(1.5rem, 3vw, 3rem) 0 clamp(3rem, 5vw, 5rem);
+  color: var(--xt-art-green-ink);
+}
+
+.xt-hero-head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  background: var(--xt-art-mint);
+}
+
+.xt-stack {
+  display: block;
+  width: min(100%, 66rem);
+  height: auto;
+  margin: 0 auto 1.75rem;
+}
+
+.xt-hero h1 {
   margin: 0;
+  color: inherit;
+  font-weight: 625;
+  line-height: 1.07;
+  font-size: clamp(2.25rem, 4.6vw, 4.15rem);
+}
+
+.xt-hero-head .xt-hero-lede {
+  max-width: 65ch;
+  margin: 1.25rem auto 0;
+  font-size: clamp(1rem, 1.45vw, 1.16rem);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.xt-packages {
+  padding-block: clamp(2rem, 4vw, 3.25rem);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.xt-packages a {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: start;
+  gap: 0.65rem;
+  padding-inline: clamp(1.25rem, 2.7vw, 2.4rem);
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: var(--xt-muted);
+  text-decoration: none;
+  text-wrap: pretty;
+}
+
+.xt-packages a + a {
+  border-left: 1px solid var(--xt-line);
+}
+
+.xt-packages a:first-child {
+  padding-left: 0;
+}
+
+.xt-packages a:last-child {
+  padding-right: 0;
+}
+
+.xt-package-icon {
+  display: grid;
+  place-items: center;
+  background: var(--xt-art-mint);
+  color: var(--xt-accent-ink);
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.xt-packages strong {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: clamp(1.1rem, 1.54vw, 1.4rem);
+  line-height: 1.3;
+  color: var(--xt-ink);
+  font-weight: 620;
+}
+
+.xt-packages strong svg {
+  flex: none;
+  color: var(--xt-muted);
+  font-size: 1.1rem;
+}
+
+.xt-packages code {
+  font-size: 0.8125rem;
+  color: var(--xt-accent-ink);
+  background: none;
+  padding: 0;
+}
+
+.xt-packages a:is(:hover, :focus-visible) strong {
+  color: var(--xt-accent-ink);
+}
+
+.xt-story {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4rem);
+  border-top: 1px solid var(--xt-line);
+  padding-top: var(--xt-section-space);
+}
+
+.xt-story.xt-section:first-child {
+  margin-top: 0;
+}
+
+.xt-story .xt-section-head {
+  margin: 0;
+}
+
+.xt-story .xt-section-title {
+  font-size: clamp(2rem, 4.35vw, 3.5rem);
+  font-weight: 575;
+}
+
+.xt-demo .xt-section-head {
+  text-align: center;
+}
+
+.xt-demo .xt-section-lead {
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+.xt-product .xt-hero-head {
+  padding-top: clamp(3rem, 6vw, 5rem);
+  padding-bottom: 8rem;
+}
+
+.xt-product h1 {
+  max-width: 24ch;
+  margin: auto;
 }
 
 .xt-hero-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  justify-content: center;
   gap: 0.75rem;
+  margin-top: 1.75rem;
+  flex-wrap: wrap;
 }
+
+.xt-product > :last-child {
+  position: relative;
+  margin-top: -5rem;
+}
+
+.xt-picker,
+.xt-terminal-figure {
+  margin: 0 auto;
+  max-width: 46rem;
+  min-width: 0;
+}
+
+.xt-picker {
+  border-radius: var(--xt-radius);
+  background: var(--xt-paper);
+  border: 1px solid var(--xt-line-strong);
+  box-shadow: 0 12px 24px -16px rgb(0 0 0 / 0.15);
+}
+
+.xt-template {
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.xt-template h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.xt-template p {
+  color: var(--xt-muted);
+  margin: 0.5rem 0 1.25rem;
+  line-height: 1.6;
+  min-height: 3.2em;
+}
+
+:is(.xt-review, .xt-picker) [role="tablist"] {
+  margin: 0;
+  padding-inline: 0.5rem;
+  border-bottom: 1px solid var(--xt-line);
+}
+
+:is(.xt-review, .xt-picker) .tab > [role="tab"] {
+  padding: 0.95rem clamp(0.5rem, 1.3vw, 1rem);
+  font-size: clamp(0.8rem, 1.1vw, 0.94rem);
+  white-space: nowrap;
+  box-shadow: none;
+  border-bottom: 2px solid transparent;
+  color: var(--xt-muted);
+  font-weight: 520;
+}
+
+:is(.xt-review, .xt-picker) .tab > [aria-selected="true"] {
+  color: var(--xt-ink);
+  border-color: var(--xt-accent);
+}
+
+:is(.xt-review, .xt-picker) [role="tabpanel"] {
+  margin-top: 0;
+}
+
+@media (max-width: 56rem) {
+  .xt-story,
+  .xt-packages {
+    grid-template-columns: 1fr;
+  }
+
+  .xt-packages {
+    padding-block: 0.5rem;
+  }
+
+  .xt-packages a {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 0.45rem 1rem;
+    padding: 1.4rem 0;
+  }
+
+  .xt-package-icon {
+    grid-row: 1 / 4;
+  }
+
+  .xt-packages a + a {
+    border-left: 0;
+    border-top: 1px solid var(--xt-line);
+  }
+}
+
+@media (max-width: 40rem) {
+  .xt-stack {
+    width: 110%;
+    max-width: none;
+    margin-inline: -5%;
+  }
+
+  .xt-hero h1 {
+    font-size: clamp(1.875rem, 8.8vw, 2.75rem);
+  }
+
+  .xt-picker [role="tablist"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.25rem;
+  }
+
+  .xt-picker .tab > [role="tab"] {
+    justify-content: center;
+    width: 100%;
+    padding: 0.75rem 0.25rem;
+    border: 0;
+    border-radius: var(--xt-radius-sm);
+  }
+
+  .xt-picker .tab > [aria-selected="true"] {
+    background: var(--xt-art-mint);
+    color: var(--xt-accent-ink);
+  }
+
+  .xt-hero-actions .xt-btn {
+    font-size: 0.875rem;
+    padding-inline: 0.75rem;
+  }
+}
+
 
 /* ============================================
    BUTTONS
-   Primary: brand fill with near-black ink (6.8:1). Ghost: hairline.
+   Primary: white on green. Ghost: hairline.
    ============================================ */
 
 .xt-btn {
@@ -441,10 +746,6 @@ h2.xt-section-title {
    TERMINAL (HeroTerminal / TerminalTranscript)
    The one dark object on the page, in both themes.
    ============================================ */
-
-.xt-terminal-figure {
-  margin: clamp(3rem, 6vw, 4.5rem) 0 0;
-}
 
 .xt-terminal {
   display: block;
@@ -535,25 +836,85 @@ h2.xt-section-title {
 .xt-tx-out {
   min-height: calc(var(--xt-tx-lines, 12) * 1.7em);
   overflow-x: auto;
-  /* Hidden lines sit 4px low mid-replay; never let that become a scrollbar. */
-  overflow-y: hidden;
   scrollbar-width: thin;
-  scrollbar-color: var(--xt-term-line) transparent;
 }
 
 .xt-tl {
   min-height: 1.7em;
   white-space: pre;
-  transition:
-    opacity 200ms var(--xt-ease),
-    transform 200ms var(--xt-ease);
 }
 
-/* Playback: HeroTerminal sets data-playing only while it replays, so with
-   no JS (or reduced motion) every line is simply visible. */
-.xt-terminal[data-playing] .xt-tl:not(.is-shown) {
-  opacity: 0;
-  transform: translateY(4px);
+.xt-terminal-guide {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  color: var(--xt-term-dim);
+  border-top: 1px solid var(--xt-term-line);
+  padding: 0.9rem 1.25rem;
+  font: 550 0.94rem var(--font-sans);
+}
+
+.xt-terminal-guide a {
+  color: var(--xt-term-accent);
+  text-underline-offset: 3px;
+}
+
+/* Separate the homepage selector from the terminal window. */
+.xt-terminal[data-home] {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.xt-terminal[data-home] .tablist-wrapper {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 2rem;
+  padding: 0.25rem;
+  border-radius: var(--xt-radius);
+  border: 1px solid var(--xt-line);
+  background: var(--xt-panel-2);
+}
+
+.xt-terminal[data-home] .tab > [role="tab"] {
+  justify-content: center;
+  color: var(--xt-muted);
+  font: 550 clamp(0.8rem, 1.5vw, 0.94rem) var(--font-sans);
+  padding: 0.8rem clamp(0.55rem, 2vw, 1rem);
+  border: 1px solid transparent;
+  border-radius: var(--xt-radius-sm);
+}
+
+.xt-terminal[data-home] .tab > [aria-selected="true"] {
+  color: var(--xt-ink);
+  background: var(--xt-paper);
+  border-color: var(--xt-line-strong);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.xt-terminal[data-home] .tab > [role="tab"]::after {
+  display: none;
+}
+
+.xt-terminal[data-home] [role="tabpanel"] {
+  background: var(--xt-term-bg);
+  border: 1px solid var(--xt-term-border);
+  box-shadow: var(--xt-term-shadow);
+  border-radius: var(--xt-radius);
+}
+
+.xt-terminal[data-home] .xt-tx-cmd {
+  border-bottom: 1px solid var(--xt-term-line);
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+}
+
+.xt-terminal[data-home] .xt-tl {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .xt-tone-muted {
@@ -584,6 +945,28 @@ h2.xt-section-title {
 }
 
 @media (max-width: 40rem) {
+  .xt-terminal:not([data-home]) [role="tablist"] {
+    justify-content: space-between;
+  }
+
+  .xt-terminal:not([data-home]) .tab > [role="tab"] {
+    padding-inline: 0.4rem;
+    font-size: 0.75rem;
+  }
+
+  .xt-terminal:not([data-home]) .tab > [aria-selected="true"]::after {
+    inset-inline: 0.4rem;
+  }
+
+  .xt-terminal-guide {
+    font-size: 0.8rem;
+    padding-inline: 1rem;
+  }
+
+  .xt-tx-cmd code {
+    font-size: 0.75rem;
+  }
+
   .xt-tx {
     padding: 1rem;
     font-size: 0.75rem;
@@ -595,8 +978,23 @@ h2.xt-section-title {
    ============================================ */
 
 .xt-copy {
+  position: relative;
   display: inline-flex;
   flex-shrink: 0;
+}
+
+.xt-copy-message:not(.sr-only) {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: 100%;
+  width: min(15rem, 60vw);
+  padding: 0.6rem;
+  background: var(--xt-term-bg);
+  color: var(--xt-term-ink);
+  font: 0.875rem/1.4 var(--font-sans);
+  border: 1px solid var(--xt-term-border);
+  border-radius: var(--xt-radius-sm);
 }
 
 .xt-copy-btn {
@@ -622,7 +1020,7 @@ h2.xt-section-title {
 }
 
 .xt-copy-btn:active {
-  transform: scale(0.92);
+  transform: scale(0.97);
   transition-duration: var(--xt-dur-press);
 }
 
@@ -642,13 +1040,13 @@ h2.xt-section-title {
 
 .xt-copy-done {
   opacity: 0;
-  transform: scale(0.6);
+  transform: scale(0.95);
   color: var(--xt-term-add);
 }
 
 .xt-copy[data-copied] .xt-copy-idle {
   opacity: 0;
-  transform: scale(0.6);
+  transform: scale(0.95);
 }
 
 .xt-copy[data-copied] .xt-copy-done {
@@ -675,6 +1073,8 @@ h2.xt-section-title {
   overflow-wrap: break-word;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
+  word-break: normal;
+  white-space: pre-wrap;
   color: var(--xt-term-ink);
   background: none;
   padding: 0;
@@ -682,80 +1082,6 @@ h2.xt-section-title {
 
 .xt-cmd-prompt {
   color: var(--xt-term-accent);
-}
-
-/* ============================================
-   TWO-TOOL SPLIT (home)
-   One ruled panel, two cells; the outer frame carries the radius.
-   ============================================ */
-
-.xt-split {
-  display: grid;
-  overflow: hidden;
-  border: 1px solid var(--xt-line);
-  border-radius: var(--xt-radius);
-  background: var(--xt-panel);
-}
-
-.xt-split-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  min-width: 0;
-  padding: var(--xt-panel-pad);
-}
-
-.xt-split-cell + .xt-split-cell {
-  border-top: 1px solid var(--xt-line);
-}
-
-@media (min-width: 56rem) {
-  .xt-split {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .xt-split-cell + .xt-split-cell {
-    border-top: 0;
-    border-left: 1px solid var(--xt-line);
-  }
-}
-
-.xt-split-title {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  margin: 0;
-  font-stretch: var(--xt-heading-stretch);
-  font-size: 1.625rem;
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
-  color: var(--xt-ink);
-}
-
-.xt-split-product {
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--xt-muted);
-}
-
-.xt-split-body {
-  margin: 0;
-  max-width: 46ch;
-  font-size: 0.9875rem;
-  line-height: 1.6;
-  color: var(--xt-muted);
-}
-
-.xt-split-cell .xt-cmd {
-  margin-top: auto;
-}
-
-.xt-split-link {
-  width: fit-content;
-  font-size: 0.9375rem;
 }
 
 /* ============================================
@@ -1049,7 +1375,6 @@ h2.xt-section-title {
 .xt-feature-title {
   margin: 0 0 0.5rem;
   font-family: var(--font-heading);
-  font-stretch: var(--xt-heading-stretch);
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.3;
@@ -1115,7 +1440,6 @@ h2.xt-section-title {
   margin: 0;
   max-width: 20ch;
   font-family: var(--font-heading);
-  font-stretch: var(--xt-heading-stretch);
   font-size: clamp(2rem, 5vw, 3.5rem);
   font-weight: 700;
   line-height: 1.02;
@@ -1166,7 +1490,6 @@ h2.xt-section-title {
 
 .xt-footer-name {
   font-family: var(--font-heading);
-  font-stretch: var(--xt-heading-stretch);
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -1268,7 +1591,6 @@ h2.xt-section-title {
 .xt-pipe-name {
   display: block;
   margin: 0 0 0.4rem;
-  font-stretch: var(--xt-heading-stretch);
   font-size: 1.0625rem;
   font-weight: 650;
   color: var(--xt-ink);
@@ -1364,6 +1686,20 @@ h2.xt-section-title {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--sl-color-gray-4);
+}
+
+/* Keep all examples readable when the Starlight tab script is disabled. */
+@media (scripting: none) {
+  :is(.xt-hero, .xt-section, .xt-quickstart) .tablist-wrapper,
+  .xt-copy {
+    display: none;
+  }
+
+  :is(.xt-hero, .xt-section, .xt-quickstart) [role="tabpanel"][hidden] {
+    display: block;
+    margin-top: 1.5rem;
+    border-top: 1px solid var(--xt-line-strong);
+  }
 }
 
 /* ============================================

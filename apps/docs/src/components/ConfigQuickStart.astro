@@ -1,0 +1,58 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
+import CopyCommand from './CopyCommand.astro'
+
+const BIOME_SNIPPET = `{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["@xtarter/config/biome/core"]
+}`
+
+const OXLINT_SNIPPET = `import { defineConfig } from 'oxlint';
+import core from '@xtarter/config/oxlint/core';
+
+export default defineConfig({
+  extends: [core],
+});`
+
+const OXFMT_SNIPPET = `import { defineConfig } from 'oxfmt';
+import xtarter from '@xtarter/config/oxfmt';
+
+export default defineConfig({
+  ...xtarter,
+});`
+---
+
+<div class="xt-quickstart">
+  <Tabs>
+    <TabItem label="Biome">
+      <p class="xt-quickstart-text">Lint and format with Biome by extending the core preset.</p>
+      <CopyCommand command="pnpm add -D @biomejs/biome @xtarter/config" />
+      <Code code={BIOME_SNIPPET} lang="json" title="biome.json" />
+      <p class="xt-quickstart-text"><a href="#biome">Full Biome instructions</a>, including framework layers and project-specific settings.</p>
+    </TabItem>
+    <TabItem label="Oxlint">
+      <p class="xt-quickstart-text">Extend the core preset in your Oxlint TypeScript config.</p>
+      <CopyCommand command="pnpm add -D oxlint @xtarter/config" />
+      <Code code={OXLINT_SNIPPET} lang="ts" title="oxlint.config.ts" />
+      <p class="xt-quickstart-text"><a href="#oxlint">Full Oxlint instructions</a>, including Node.js requirements.</p>
+    </TabItem>
+    <TabItem label="Oxfmt">
+      <p class="xt-quickstart-text">Use the shared preset for formatting with Oxfmt.</p>
+      <CopyCommand command="pnpm add -D oxfmt @xtarter/config" />
+      <Code code={OXFMT_SNIPPET} lang="ts" title="oxfmt.config.ts" />
+      <p class="xt-quickstart-text"><a href="#oxfmt">Full Oxfmt instructions</a></p>
+    </TabItem>
+  </Tabs>
+</div>
+
+<style>
+  .xt-quickstart {
+    background: var(--xt-panel);
+    border: 1px solid var(--xt-line);
+    border-radius: var(--xt-radius-sm);
+    padding: 1rem 1rem 0.5rem;
+  }
+  .xt-quickstart-text {
+    color: var(--xt-muted);
+  }
+</style>

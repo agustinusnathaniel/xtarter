@@ -1,5 +1,5 @@
 /**
- * Transcripts replayed by the landing-page terminals (HeroTerminal.astro).
+ * Transcripts shown in the landing-page terminals (HeroTerminal.astro).
  *
  * Ownership: trimmed from real CLI runs, not invented. The xtarterize
  * transcripts (`init --dry-run`, `check`, `diff`, `add`, `undo`) come from
@@ -85,7 +85,7 @@ export const TERMINAL_TRANSCRIPTS: Array<TerminalTranscript> = [
   {
     command: 'pnpx xtarterize@latest init --dry-run',
     id: 'init',
-    label: 'init --dry-run',
+    label: 'init',
     lines: [
       [{ text: 'Framework: ', tone: 'muted' }, { text: 'react' }],
       [{ text: 'Bundler: ', tone: 'muted' }, { text: 'vite' }],

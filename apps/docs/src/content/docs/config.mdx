@@ -4,8 +4,17 @@ description: Opinionated Biome, Oxlint, and Oxfmt configs. Install, extend, done
 ---
 
 import AllPackageManagers from '@/components/AllPackageManagers.astro'
+import ConfigQuickStart from '@/components/ConfigQuickStart.astro'
 
-`@xtarter/config` ships the same lint and format rules xtarterize applies, as a package you extend instead of a config you own. It is [Ultracite](https://ultracite.ai/)'s presets plus the xtarter layer:
+Use the same lint and format rules across projects. `@xtarter/config` builds on [Ultracite](https://ultracite.ai/) presets and works with or without xtarterize.
+
+## Quick start
+
+Choose your tool to get the install command and a minimal config.
+
+<ConfigQuickStart />
+
+## Shared rules
 
 - 500 lines per file and 60 per function
 - block statements required (`curly` in Oxlint)
@@ -14,7 +23,7 @@ import AllPackageManagers from '@/components/AllPackageManagers.astro'
 - `console` limited to `info`, `warn`, and `error` (Oxlint)
 - test files get `it()` at the top level and `test()` inside `describe()`
 
-Use it directly when you want conformance without tinkering. xtarterize writes configs that extend it by default too; run `xtarterize init --eject` instead when you want the whole rule set written into your project so you can edit every rule.
+By default, xtarterize creates configs that extend these presets. Run `xtarterize init --eject` to write the full rule set into your project and edit individual rules.
 
 ## Biome
 

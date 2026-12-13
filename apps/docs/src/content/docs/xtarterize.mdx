@@ -12,7 +12,7 @@ import SectionHead from '@/components/SectionHead.astro'
 import FeatureGrid from '@/components/FeatureGrid.astro'
 import CtaBand from '@/components/CtaBand.astro'
 
-<div class="xt-section"><SectionHead id="how-it-works" title="How a run works" lead="Every run follows the same five steps." />
+<div class="xt-section"><SectionHead id="how-it-works" title="From the first scan to the final diff" lead="Run init to see which settings match your project. You choose what to apply." />
 <ol class="xt-pipeline">
   <li class="xt-pipe"><span class="xt-pipe-name">Detect</span><p class="xt-pipe-desc">Profile the project: framework, bundler, package manager, existing configs.</p></li>
   <li class="xt-pipe"><span class="xt-pipe-name">Resolve</span><p class="xt-pipe-desc">Map the profile to the conformance tasks that apply.</p></li>
@@ -26,9 +26,9 @@ import CtaBand from '@/components/CtaBand.astro'
 Task coverage is deepest for Vite, React, and TypeScript projects. Other stacks such as Vue, Svelte, Solid, Node CLIs, and Bun work but stay experimental with fewer tasks. Contributions to expand coverage are welcome.
 :::
 
-<div class="xt-section"><SectionHead id="safety" title="Nothing moves without you" lead="Preview every change, back up originals, and write only after you approve." />
+<div class="xt-section"><SectionHead id="safety" title="Review changes before you apply them" />
 <FeatureGrid items={[
-  { title: 'Preview the plan', body: 'Run init or sync with --dry-run to preview every planned change; `.gitignore` may be created or updated, but no conformance files are written.' },
+  { title: 'Preview the plan', body: 'Use --dry-run with init or sync to preview the plan. This can update .gitignore but leaves conformance files untouched.' },
   { title: 'Backups by default', body: 'Modified files are copied to .xtarterize/backups/ first. Undo and restore are built in.' },
   { title: 'You approve writes', body: 'init asks before it applies, and conflicts surface instead of overwriting your configs.' },
 ]} />
@@ -47,7 +47,7 @@ Task coverage is deepest for Vite, React, and TypeScript projects. Other stacks 
 </ul>
 </div>
 
-<div class="xt-section"><SectionHead id="quick-start" title="Quick start" lead="Three commands cover the loop." />
+<div class="xt-section"><SectionHead id="quick-start" title="Run xtarterize" lead="Use init for setup, check to catch drift in CI, and diff to inspect proposed fixes." />
 <AllPackageManagers type="dlx" pkg="xtarterize@latest" args="init" title="Initialize conformance" />
 <AllPackageManagers type="dlx" pkg="xtarterize@latest" args="check" title="Check conformance" />
 <AllPackageManagers type="dlx" pkg="xtarterize@latest" args="diff" title="Preview changes" />

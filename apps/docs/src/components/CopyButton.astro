@@ -20,7 +20,7 @@ const { text } = Astro.props
       <path d="m3.5 8.5 3 3 6-7" />
     </svg>
   </button>
-  <span class="sr-only" aria-live="polite"></span>
+  <span class="xt-copy-message sr-only" aria-live="polite"></span>
 </xt-copy>
 
 <script>
@@ -37,15 +37,18 @@ const { text } = Astro.props
         return
       }
       button.addEventListener('click', async () => {
+        clearTimeout(this.#timer)
+        delete this.dataset.copied
+        live.classList.add('sr-only')
         try {
           await navigator.clipboard.writeText(text)
         } catch {
+          live.classList.remove('sr-only')
           live.textContent = 'Copy failed. Select the command and copy it manually.'
           return
         }
         this.dataset.copied = ''
         live.textContent = 'Copied to clipboard'
-        clearTimeout(this.#timer)
         this.#timer = setTimeout(() => {
           delete this.dataset.copied
           live.textContent = ''

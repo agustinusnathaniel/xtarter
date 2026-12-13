@@ -1,0 +1,154 @@
+---
+import { Icon, TabItem, Tabs } from '@astrojs/starlight/components'
+
+const examples = [
+  {
+    topic: 'Formatting',
+    question: 'Can we stick to single quotes?',
+    file: 'checkout.ts',
+    lines: [
+      ' export function checkout() {',
+      '-  return redirect("/payment");',
+      "+  return redirect('/payment');",
+      ' }',
+    ],
+    answer: 'Let the formatter handle quote style across repos.',
+    href: '/config/',
+    label: 'See the presets',
+  },
+  {
+    topic: 'Agent setup',
+    question: 'Which checks should my agent run?',
+    file: 'AGENTS.md',
+    lines: [
+      ' ## Commands',
+      '+- **Lint**: `pnpm run lint`',
+      '+- **Typecheck**: `pnpm run typecheck`',
+      '+- **Test**: `pnpm run test`',
+    ],
+    answer: 'xtarterize can add project commands when AGENTS.md is missing.',
+    href: '/xtarterize/guide/tasks/overview/',
+    label: 'Explore the tasks',
+  },
+  {
+    topic: 'Config drift',
+    question: 'Did we lose incremental builds?',
+    file: 'tsconfig.json',
+    lines: [
+      '   "compilerOptions": {',
+      '+    "incremental": true,',
+      '+    "tsBuildInfoFile": ".tsbuildinfo",',
+      '     "strict": true',
+    ],
+    answer: 'Run xtarterize check in CI to flag drift before a pull request merges.',
+    href: '/xtarterize/guide/cli/overview/#check',
+    label: 'Check your repo',
+  },
+]
+---
+
+<div class="xt-review not-content">
+  <Tabs>
+    {examples.map((example) => (
+      <TabItem label={example.topic}>
+        <div class="review">
+          <p class="question"><Icon name="comment" />“{example.question}”</p>
+          <div class="diff">
+            <div class="file"><Icon name="document" />{example.file}</div>
+            {example.lines.map(line => (
+              <code data-mark={line[0]}><span>{line[0]}</span>{line.slice(1)}</code>
+            ))}
+          </div>
+          <p class="answer">
+            <Icon name="approve-check-circle" size="1.2rem" color="var(--xt-accent-ink)" />
+            <span>{example.answer} <a class="xt-link" href={example.href}>{example.label}</a></span>
+          </p>
+        </div>
+      </TabItem>
+    ))}
+  </Tabs>
+</div>
+
+<style>
+  .xt-review {
+    min-width: 0;
+    border: 1px solid var(--xt-line-strong);
+    border-radius: var(--xt-radius);
+    background: var(--xt-panel);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--xt-ink) 4%, transparent);
+  }
+
+  .review {
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+  }
+
+  .question,
+  .file,
+  .answer {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+    margin: 0;
+  }
+
+  .review :global(svg) {
+    flex: none;
+    align-self: flex-start;
+    margin-top: 0.2em;
+  }
+
+  .question {
+    font-weight: 550;
+  }
+
+  .diff {
+    background: var(--xt-paper);
+    border: 1px solid var(--xt-line);
+    border-radius: var(--xt-radius-sm);
+    padding-bottom: 0.75rem;
+    margin: 1.25rem 0;
+    font-size: 0.875rem;
+  }
+
+  .file {
+    color: var(--xt-muted);
+    padding: 0.6rem 1rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--xt-line);
+  }
+
+  code {
+    display: grid;
+    grid-template-columns: 2.25em minmax(0, 1fr);
+    background: none;
+    padding: 0 0.5em 0 0;
+    font: clamp(0.72rem, 1.1vw, 0.875rem)/2 var(--font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  code span {
+    text-align: center;
+  }
+
+  [data-mark="+"] {
+    color: var(--xt-add);
+    background: color-mix(in srgb, var(--xt-add) 9%, transparent);
+  }
+
+  [data-mark="-"] {
+    color: var(--xt-del);
+    background: color-mix(in srgb, var(--xt-del) 9%, transparent);
+  }
+
+  .answer {
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    min-height: 4.65em;
+  }
+
+  .answer a {
+    display: block;
+    width: fit-content;
+  }
+</style>

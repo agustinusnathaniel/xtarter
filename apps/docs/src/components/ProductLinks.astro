@@ -1,0 +1,38 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+
+const packages = [
+  {
+    name: 'create-xtarter-app',
+    href: '/create-xtarter-app/',
+    icon: 'add-document',
+    title: 'Start a new project',
+    description: 'Choose a React starter with TypeScript, CI, and agent skills in place.',
+  },
+  {
+    name: 'xtarterize',
+    href: '/xtarterize/',
+    icon: 'code-branch',
+    title: 'Update an existing repo',
+    description: 'Check your setup, preview the diff, and apply the changes you approve.',
+  },
+  {
+    name: '@xtarter/config',
+    href: '/config/',
+    icon: 'setting',
+    title: 'Use the presets',
+    description: 'Extend the lint and format rules directly in Biome, Oxlint, or Oxfmt.',
+  },
+] as const
+---
+
+<nav class="xt-packages" aria-label="Get started">
+  {packages.map((pkg) => (
+    <a href={pkg.href} data-umami-event="hero_lane_click" data-umami-event-product={pkg.name}>
+      <span class="xt-package-icon"><Icon name={pkg.icon} size="1.45rem" /></span>
+      <strong>{pkg.title} <Icon name="right-arrow" /></strong>
+      <span>{pkg.description}</span>
+      <code>{pkg.name}</code>
+    </a>
+  ))}
+</nav>

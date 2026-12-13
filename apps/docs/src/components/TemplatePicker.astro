@@ -1,0 +1,19 @@
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components'
+import { TEMPLATE_CATALOG } from '@/data/template-catalog'
+import CopyCommand from './CopyCommand.astro'
+---
+
+<div class="xt-picker">
+  <Tabs>
+    {TEMPLATE_CATALOG.map((template) => (
+      <TabItem label={template.id}>
+        <div class="xt-template">
+          <h2>{template.name}</h2>
+          <p>{template.description}</p>
+          <CopyCommand command={`pnpm create xtarter-app@latest my-app -t ${template.id}`} />
+        </div>
+      </TabItem>
+    ))}
+  </Tabs>
+</div>
