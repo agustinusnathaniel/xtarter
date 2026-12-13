@@ -50,7 +50,7 @@ const blocks = (file: PlanFile) => {
             {file.action === 'create' ? '+' : '~'}
           </span>
           <span class="flex min-w-0 flex-col gap-[0.2rem] md:contents">
-            <code class="break-anywhere bg-transparent p-0 font-mono text-sm text-ink">{file.path}</code>
+            <code class="wrap-anywhere bg-transparent p-0 font-mono text-sm text-ink">{file.path}</code>
             <span class="sr-only">{file.action === 'create' ? '(new file)' : '(modified)'}</span>
             <span class="text-sm leading-[1.45] text-muted">{file.what}</span>
           </span>

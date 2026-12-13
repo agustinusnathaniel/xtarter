@@ -13,7 +13,7 @@ const { title, id, lead, layout } = Astro.props
   'not-content min-w-0',
   layout !== 'story' && 'mb-head',
   layout === 'center' && 'text-center',
-  layout === 'split' && 'lg:sticky lg:top-[calc(var(--sl-nav-height)+2rem)] lg:mb-0',
+  layout === 'split' && 'lg:sticky lg:top-[calc(var(--sl-nav-height)_+_2rem)] lg:mb-0',
 ]}>
   <h2 id={id} class:list={['xt-section-title', layout === 'story' && 'text-[clamp(2rem,4.35vw,3.5rem)]']}>{title}</h2>
   {lead && (
