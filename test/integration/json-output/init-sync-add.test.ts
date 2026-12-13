@@ -248,6 +248,38 @@ describe('init/sync/add json output', () => {
 });
 
 describe('init/sync/add json output', () => {
+  test('add --format json without selection emits interactive-terminal envelope', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const { logs } = await captureConsole(async () => {
+          await addCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        });
+
+        // Sealed-envelope contract: exactly one single-line JSON object on
+        // stdout so `JSON.parse(stdout)` never crashes in automation. The
+        // interactive picker cannot prompt in JSON mode (quiet is implied),
+        // so the command reports the terminal requirement instead of hanging.
+        expect(logs).toHaveLength(1);
+        expect(logs[0]).not.toContain('\n');
+        const parsed = JSON.parse(logs[0] ?? '') as {
+          errors: Array<string>;
+          message?: string;
+          ok: boolean;
+        };
+        expect(parsed.ok).toBe(true);
+        expect(parsed.errors).toEqual([]);
+        expect(parsed.message).toMatch(/Interactive mode requires a terminal/u);
+        expect(process.exitCode ?? 0).toBe(0);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+});
+
+describe('init/sync/add json output', () => {
   test('sync --yes --json emits a machine-readable result payload with no human text', async () => {
     await withProject(MINIMAL_FILES, async ({ cwd }) => {
       try {
