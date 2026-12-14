@@ -1,5 +1,21 @@
 # xtarterize
 
+## 2.3.1
+
+### Patch Changes
+
+- [#275](https://github.com/agustinusnathaniel/xtarter/pull/275) [`6d44ade`](https://github.com/agustinusnathaniel/xtarter/commit/6d44adeeb5b6b3ee54b24a4efcea378128118f71) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix swallowed task-check failures in the plan/apply/dry-run pipeline: a task whose `check` throws now keeps its `checkError` on the plan entry, is excluded from dry-run scheduling, dependency collection, and apply execution, and forces `ok: false` with the failure surfaced in `errors`. `diff --format json` no longer reports `ok: true` for check failures, and `add --all --include-conflicts` / `init --include-conflicts` no longer apply check-threw tasks.
+
+- [#276](https://github.com/agustinusnathaniel/xtarter/pull/276) [`d92cd75`](https://github.com/agustinusnathaniel/xtarter/commit/d92cd753a7f4d811bb82a59ef8f6ef9c3f98b4c6) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix check-threw tasks masquerading as ordinary conflicts in selection and display paths: `add --all` now excludes tasks whose `check` threw from the applicable selection (regardless of `--include-conflicts`) and warns naming them, the interactive picker renders a distinct "check failed" hint instead of "conflict" while keeping them unselected, `sync`/`init` exclude them from the actionable set and still report the failure with `ok: false`, and `list`/`check` mark them terminal-side plus an additive `checkError` field in JSON. Plan/apply outcome semantics from [#275](https://github.com/agustinusnathaniel/xtarter/issues/275) are unchanged.
+
+- [#279](https://github.com/agustinusnathaniel/xtarter/pull/279) [`5e2c9ab`](https://github.com/agustinusnathaniel/xtarter/commit/5e2c9ab5db3191cc65237dcb3e1db44054ae467f) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix remaining JSON-stdout contract holes so every `--format json` / `--json` invocation emits exactly one machine-readable object with an `ok` + `errors` envelope: dry-run failures now thread `errors` through the diff payload (`ok: false` with the failure messages instead of an `errors`-less payload), cancellation emits `{ok: false, cancelled: true, message}` on stdout in JSON mode (human `logInfo` path unchanged), and `Effect` runtime failures emit `{ok: false, error, errors}` on stdout in JSON mode (stderr keeps the detailed log). `check`, `list`, `query`, and `doctor` payloads now always carry `errors` (empty on success), and command failures with a single `error` gain the matching `errors` array. Terminal output is unchanged.
+
+- [#277](https://github.com/agustinusnathaniel/xtarter/pull/277) [`bddc2a5`](https://github.com/agustinusnathaniel/xtarter/commit/bddc2a548f3442d61664996e16d042f9efc090ca) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `query --json` success envelope to include `ok: true`, matching every other JSON envelope (`check`, `list`, `doctor`, `diff`, `run`, `undo`, `restore`) and the `query` failure envelope (`ok: false`). Generic `if (!payload.ok)` automation no longer treats a successful query as a failure.
+
+- [#273](https://github.com/agustinusnathaniel/xtarter/pull/273) [`6b2c1ab`](https://github.com/agustinusnathaniel/xtarter/commit/6b2c1ab79f579a0a93face880dae2e1fad3f82f2) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - `query` now reports invalid `--limit` and `--threshold` values as a machine-readable `{"error","ok":false}` payload on stdout when `--json` is active, matching the `restore`/`undo` convention, instead of plain-text stderr with empty stdout.
+
+  `init --compose` now reports a non-numeric `--threshold` the same way (`{"error","ok":false}` on stdout with `--json`, human stderr otherwise, exit 1). Out-of-range `init --compose --threshold` values are now rejected like `query` (same message, same JSON/terminal reporting), and `--threshold` without `--compose` stays ignored.
+
 ## 2.3.0
 
 ### Minor Changes
