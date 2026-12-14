@@ -1,11 +1,5 @@
 export type Framework =
-  | 'react'
-  | 'react-native'
-  | 'vue'
-  | 'svelte'
-  | 'solid'
-  | 'node'
-  | null;
+  'react' | 'react-native' | 'vue' | 'svelte' | 'solid' | 'node' | null;
 
 export type Bundler =
   | 'vite'

@@ -36,23 +36,23 @@
     "version-packages": "changeset version && biome format --write ."
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@changesets/changelog-github": "^2.0.0",
-    "@changesets/cli": "^3.1.0",
+    "@biomejs/biome": "2.6.11",
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.2.0",
     "@types/node": "catalog:",
     "all-contributors-cli": "^7.0.4",
     "effect": "catalog:",
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.14",
     "typescript": "catalog:",
     "ultracite": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@12.29.0",
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.22.1",
+      "version": "26.15.0",
       "onFail": "download"
     }
   }

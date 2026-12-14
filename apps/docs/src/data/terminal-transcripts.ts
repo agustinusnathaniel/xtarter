@@ -10,12 +10,7 @@
  * commands and update the lines here.
  */
 export type TerminalTone =
-  | 'base'
-  | 'muted'
-  | 'accent'
-  | 'add'
-  | 'patch'
-  | 'fail';
+  'base' | 'muted' | 'accent' | 'add' | 'patch' | 'fail';
 
 export interface TerminalSegment {
   text: string;
