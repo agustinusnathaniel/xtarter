@@ -18,7 +18,7 @@ import {
   countCheckSummary,
   formatCheckResult,
 } from '@/ui/json-formatter.js';
-import { commonArgs } from '@/utils/args.js';
+import { commonArgs, formatArgs } from '@/utils/args.js';
 import { diagnosticIcon, taskStatusIcon } from '@/utils/display.js';
 import type { RuntimeContext } from '@/utils/runtime.js';
 import { printTiming } from '@/utils/timing-display.js';
@@ -36,12 +36,13 @@ export const checkCommand = cliCommand({
       type: 'string',
     },
     ...commonArgs,
+    ...formatArgs,
   },
   description: 'Audit current conformance status',
   name: 'check',
   program: async (args) => {
     const session = await runCliProgram(openSession(args), {
-      jsonMode: args.json === true,
+      jsonMode: args.json === true || args.format === 'json',
     });
     if (!session) {
       return;

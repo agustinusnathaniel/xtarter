@@ -13,7 +13,7 @@ import { openSession } from '@/session.js';
 import { formatQueryResult } from '@/ui/json-formatter.js';
 import { displayQueryResults } from '@/ui/query-display.js';
 import { reportCommandFailure } from '@/ui/reporter.js';
-import { cwdArg, jsonArg } from '@/utils/args.js';
+import { cwdArg, formatArg, jsonArg } from '@/utils/args.js';
 
 interface QueryLimits {
   limit: number;
@@ -79,6 +79,7 @@ async function resolveMatchedStatuses(options: {
 export const queryCommand = cliCommand({
   args: {
     cwd: cwdArg,
+    format: formatArg,
     json: jsonArg,
     limit: {
       description: 'Maximum number of results (default: 20)',
@@ -99,7 +100,7 @@ export const queryCommand = cliCommand({
   name: 'query',
   program: async (args) => {
     const session = await runCliProgram(openSession(args), {
-      jsonMode: args.json === true,
+      jsonMode: args.json === true || args.format === 'json',
     });
     if (!session) {
       return;
