@@ -29,6 +29,29 @@ function resolveFormat(
   return 'terminal';
 }
 
+export type FormatValidation = { error: string } | { format: DisplayFormat };
+
+/**
+ * Validate the raw `--format` flag value. Anything other than `terminal`,
+ * `json`, or absent is rejected so typos never silently fall back to
+ * terminal output. JSON mode is derived separately from `--json`, so this
+ * only checks the flag itself.
+ */
+export function validateFormat(
+  formatArg: string | undefined
+): FormatValidation {
+  if (
+    formatArg === undefined ||
+    formatArg === 'terminal' ||
+    formatArg === 'json'
+  ) {
+    return { format: formatArg === 'json' ? 'json' : 'terminal' };
+  }
+  return {
+    error: `Invalid --format "${formatArg}": expected "terminal" or "json"`,
+  };
+}
+
 /**
  * Resolve the runtime context shared by every command. `quiet` is true when
  * the user passes `--quiet`, when JSON output is requested (`--json` or
