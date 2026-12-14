@@ -48,11 +48,11 @@
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@12.29.0",
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.22.1",
+      "version": "26.15.0",
       "onFail": "download"
     }
   }
