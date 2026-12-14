@@ -30,10 +30,7 @@ export interface DiagnosticsSummary {
 }
 
 export type DiagnosticGroupId =
-  | 'configuration'
-  | 'environment'
-  | 'project'
-  | 'tools';
+  'configuration' | 'environment' | 'project' | 'tools';
 
 export interface DiagnosticsOptions {
   /** Subset of diagnostic groups to run. Defaults to every group. */

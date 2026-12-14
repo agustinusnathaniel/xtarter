@@ -31,11 +31,7 @@ import type { RuntimeArgs, RuntimeContext } from '@/utils/runtime.js';
 import { resolveRuntimeContext } from '@/utils/runtime.js';
 
 export type SessionOutcomeKind =
-  | 'apply'
-  | 'blocked'
-  | 'cancelled'
-  | 'dry-run'
-  | 'empty';
+  'apply' | 'blocked' | 'cancelled' | 'dry-run' | 'empty';
 
 /** Status values a single-task outcome can expose in the JSON payload. */
 export type SessionTaskOutcome = TaskStatus | 'not-applicable';

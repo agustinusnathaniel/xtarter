@@ -36,9 +36,7 @@ export type {
  * Effect so callers see a single contract.
  */
 export type SpecResult<A> =
-  | A
-  | Promise<A>
-  | Effect.Effect<A, TaskError, TaskServices>;
+  A | Promise<A> | Effect.Effect<A, TaskError, TaskServices>;
 
 /** A `Task` from `defineTask`, which always implements `getDeps`. */
 export type DefinedTask = Task & {
