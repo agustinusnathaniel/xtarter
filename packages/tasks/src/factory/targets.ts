@@ -57,10 +57,7 @@ export interface TransformTarget extends TargetBase {
 }
 
 export type TaskTarget =
-  | TextTarget
-  | JsonMergeTarget
-  | PackageJsonTarget
-  | TransformTarget;
+  TextTarget | JsonMergeTarget | PackageJsonTarget | TransformTarget;
 
 export interface ResolvedTarget {
   diff: FileDiff | null;
