@@ -782,3 +782,55 @@ describe('format json flag parity', () => {
     }
   });
 });
+
+describe('query missing query json output', () => {
+  test('query query is optional so JSON mode reaches the machine-readable envelope', () => {
+    // Catches the stdout-contract hole: a required positional makes citty
+    // print help to stdout in JSON mode (`query --format json` without a
+    // query), so `JSON.parse(stdout)` crashes. Marking the arg optional lets
+    // the missing-query guard emit the sealed
+    // `{ error, errors, ok:false }` envelope instead, matching `add taskId`.
+    expect(queryCommand.args?.query).toMatchObject({
+      required: false,
+      type: 'positional',
+    });
+  });
+
+  test('query without query in JSON mode emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await queryCommand.run?.({
+            args: { cwd, json: true },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/Query required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+
+  test('query without query with --format json emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await queryCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/Query required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+});

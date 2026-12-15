@@ -88,7 +88,7 @@ export const queryCommand = cliCommand({
     query: {
       description:
         'Natural language query (e.g. "strict typescript", "ci with linting")',
-      required: true,
+      required: false,
       type: 'positional',
     },
     threshold: {
@@ -107,6 +107,18 @@ export const queryCommand = cliCommand({
     }
     const ctx = session.runtime;
 
+    const queryArg = args.query;
+    if (!queryArg) {
+      reportCommandFailure(
+        ctx.format === 'json',
+        { error: 'Query required' },
+        () => {
+          console.error('Query required. Usage: xtarterize query <QUERY>');
+        }
+      );
+      return;
+    }
+
     const validated = resolveQueryLimits(args);
     if ('error' in validated) {
       reportCommandFailure(
@@ -120,7 +132,7 @@ export const queryCommand = cliCommand({
     }
     const limits = validated.limits;
 
-    const queryStr = String(args.query);
+    const queryStr = String(queryArg);
     const results = scoreTasks(session.allTasks, queryStr, {
       maxResults: limits.limit,
       minScore: limits.threshold,
