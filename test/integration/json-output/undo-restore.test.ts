@@ -211,3 +211,55 @@ describe('json flag declarations', () => {
     }
   });
 });
+
+describe('restore missing filepath json output', () => {
+  test('restore filepath is optional so JSON mode reaches the machine-readable envelope', () => {
+    // Catches the stdout-contract hole: a required positional makes citty
+    // print 17 lines of help to stdout in JSON mode (`restore --format json`
+    // without a path), so `JSON.parse(stdout)` crashes. Marking the arg
+    // optional lets `validateRestoreArgs` emit the sealed
+    // `{ error, errors, ok:false }` envelope instead, matching `add taskId`.
+    expect(restoreCommand.args?.filepath).toMatchObject({
+      required: false,
+      type: 'positional',
+    });
+  });
+
+  test('restore without filepath in JSON mode emits a machine-readable error', async () => {
+    await withProject(MINIMAL_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await restoreCommand.run?.({
+            args: { cwd, json: true },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/File path required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+
+  test('restore without filepath with --format json emits a machine-readable error', async () => {
+    await withProject(MINIMAL_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await restoreCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/File path required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+});
