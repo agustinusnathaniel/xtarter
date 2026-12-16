@@ -53,6 +53,15 @@ export function validateFormat(
 }
 
 /**
+ * Whether machine-readable output was requested via either flag. Used on
+ * the format-error path where the `--format` value itself is invalid, so
+ * `format === 'json'` can never be true.
+ */
+export function wantsJsonMode(args: RuntimeArgs): boolean {
+  return args.json === true || args.format !== undefined;
+}
+
+/**
  * Resolve the runtime context shared by every command. `quiet` is true when
  * the user passes `--quiet`, when JSON output is requested (`--json` or
  * `--format json`), or in CI.

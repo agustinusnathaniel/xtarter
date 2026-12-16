@@ -2,6 +2,7 @@ import { captureConsole, captureJson } from '@test/helpers/console.js';
 import type { ProjectFileMap } from '@test/helpers/project.js';
 import { withProject } from '@test/helpers/project.js';
 import { run } from '@test/helpers/run.js';
+import { initCommand } from '@xtarterize/app/commands/init.js';
 import { listCommand } from '@xtarterize/app/commands/list.js';
 import { openRuntime } from '@xtarterize/app/session.js';
 import {
@@ -42,16 +43,25 @@ describe('format validation', () => {
 });
 
 describe('format validation surfacing', () => {
-  test('openRuntime reports invalid --format on stderr in terminal mode', async () => {
+  test('openRuntime reports invalid --format as a JSON envelope even without --json', async () => {
     await withProject(PROJECT_FILES, async ({ cwd }) => {
       const errorSpy = vi
         .spyOn(console, 'error')
         .mockImplementation(() => undefined);
       try {
-        const runtime = await run(openRuntime({ cwd, format: 'yaml' }));
-        expect(runtime).toBeNull();
+        const { logs, result } = await captureConsole(() =>
+          run(openRuntime({ cwd, format: 'yaml' }))
+        );
+        expect(result).toBeNull();
         expect(process.exitCode).toBe(1);
-        expect(errorSpy).toHaveBeenCalledWith(FORMAT_ERROR);
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(logs).toHaveLength(1);
+        const parsed = JSON.parse(logs[0] ?? '') as {
+          error: string;
+          ok: boolean;
+        };
+        expect(parsed.ok).toBe(false);
+        expect(parsed.error).toBe(FORMAT_ERROR);
       } finally {
         errorSpy.mockRestore();
         process.exitCode = 0;
@@ -82,17 +92,24 @@ describe('format validation surfacing', () => {
 });
 
 describe('format validation cli', () => {
-  test('list --format bogus exits non-zero with stderr in terminal mode', async () => {
+  test('list --format bogus without --json exits non-zero with a JSON envelope', async () => {
     await withProject(PROJECT_FILES, async ({ cwd }) => {
       const errorSpy = vi
         .spyOn(console, 'error')
         .mockImplementation(() => undefined);
       try {
-        await listCommand.run?.({ args: { cwd, format: 'bogus' } } as never);
+        const { logs } = await captureConsole(async () => {
+          await listCommand.run?.({ args: { cwd, format: 'bogus' } } as never);
+        });
         expect(process.exitCode).toBe(1);
-        expect(String(errorSpy.mock.calls[0]?.[0])).toContain(
-          'Invalid --format "bogus"'
-        );
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(logs).toHaveLength(1);
+        const parsed = JSON.parse(logs[0] ?? '') as {
+          error: string;
+          ok: boolean;
+        };
+        expect(parsed.ok).toBe(false);
+        expect(parsed.error).toContain('Invalid --format "bogus"');
       } finally {
         errorSpy.mockRestore();
         process.exitCode = 0;
@@ -110,6 +127,45 @@ describe('format validation cli', () => {
         })) as { error: string; ok: boolean };
         expect(output.ok).toBe(false);
         expect(output.error).toContain('Invalid --format "bogus"');
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+
+  test('list --format bogus alone seals to stdout JSON', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await listCommand.run?.({
+            args: { cwd, format: 'bogus' },
+          } as never);
+        })) as { error: string; ok: boolean };
+        expect(output.ok).toBe(false);
+        expect(output.error).toContain('Invalid --format "bogus"');
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+
+  test('init --compose x --threshold abc --format yaml seals to stdout JSON', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await initCommand.run?.({
+            args: {
+              compose: 'x',
+              cwd,
+              format: 'yaml',
+              threshold: 'abc',
+            },
+          } as never);
+        })) as { error: string; ok: boolean };
+        expect(output.ok).toBe(false);
+        expect(output.error).toContain('Invalid --threshold "abc"');
         expect(process.exitCode).toBe(1);
       } finally {
         process.exitCode = 0;

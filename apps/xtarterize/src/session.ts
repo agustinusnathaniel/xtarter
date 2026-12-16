@@ -32,7 +32,11 @@ import {
   reportSessionOutcome,
 } from '@/ui/reporter.js';
 import type { RuntimeArgs, RuntimeContext } from '@/utils/runtime.js';
-import { resolveRuntimeContext, validateFormat } from '@/utils/runtime.js';
+import {
+  resolveRuntimeContext,
+  validateFormat,
+  wantsJsonMode,
+} from '@/utils/runtime.js';
 
 export type SessionOutcomeKind =
   'apply' | 'blocked' | 'cancelled' | 'dry-run' | 'empty';
@@ -387,7 +391,7 @@ export function openRuntime(
     if ('error' in validated) {
       yield* Effect.sync(() => {
         reportCommandFailure(
-          args.json === true,
+          wantsJsonMode(args),
           { error: validated.error },
           () => {
             console.error(validated.error);
