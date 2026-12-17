@@ -27,6 +27,7 @@ export {
   findUnknownFlags,
   suggestSimilar,
   validateInvocation,
+  wantsJsonOutput,
 } from '@/cli-args.js';
 // Detection types
 export type {

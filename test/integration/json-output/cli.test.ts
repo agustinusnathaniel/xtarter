@@ -1,6 +1,8 @@
 // biome-ignore lint/style/noExcessiveLinesPerFile: cli JSON-output journey pins query/init validation in one file matching existing harness; split deferred.
+import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   captureConsole,
   captureJson,
@@ -833,4 +835,137 @@ describe('query missing query json output', () => {
       }
     });
   });
+});
+
+// Spawned-bin harness for the invocation guard, modeled on
+// test/integration/sigint.test.ts: the guard lives in the built entry's
+// citty plugin setup and calls process.exit, so only a real subprocess can
+// observe stdout/stderr/exit. Requires apps/xtarterize/dist/index.mjs built
+// from current src.
+const GUARD_CLI_ENTRY = fileURLToPath(
+  new URL('../../../apps/xtarterize/dist/index.mjs', import.meta.url)
+);
+
+interface SpawnedCliResult {
+  code: number | null;
+  stderr: string;
+  stdout: string;
+}
+
+function runBuiltCli(
+  cwd: string,
+  args: Array<string>
+): Promise<SpawnedCliResult> {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env, NO_COLOR: '1' };
+    // CI forces quiet mode in clack; an undefined entry is omitted from
+    // the spawned environment (sigint.test.ts pattern).
+    env.CI = undefined;
+    const child = spawn(process.execPath, [GUARD_CLI_ENTRY, ...args], {
+      cwd,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr?.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      resolve({ code, stderr, stdout });
+    });
+  });
+}
+
+async function runGuardCase(args: Array<string>): Promise<SpawnedCliResult> {
+  let result: SpawnedCliResult | undefined;
+  await withTempDir('xtarterize-guard-json-', async (cwd) => {
+    await fs.writeFile(
+      path.join(cwd, 'package.json'),
+      JSON.stringify({ name: 'guard-json-fixture', version: '1.0.0' })
+    );
+    result = await runBuiltCli(cwd, args);
+  });
+  if (result === undefined) {
+    throw new Error('Spawned CLI produced no result');
+  }
+  return result;
+}
+
+function expectGuardEnvelope(result: SpawnedCliResult): {
+  error: string;
+  errors: Array<string>;
+  ok: boolean;
+} {
+  expect(
+    result.stdout.trim().length,
+    `Expected a sealed JSON envelope on stdout\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`
+  ).toBeGreaterThan(0);
+  const payload = JSON.parse(result.stdout) as {
+    error: string;
+    errors: Array<string>;
+    ok: boolean;
+  };
+  expect(payload.ok).toBe(false);
+  expect(typeof payload.error).toBe('string');
+  expect(payload.error.length).toBeGreaterThan(0);
+  expect(Array.isArray(payload.errors)).toBe(true);
+  expect(payload.errors.length).toBeGreaterThan(0);
+  for (const line of payload.errors) {
+    expect(typeof line).toBe('string');
+  }
+  expect(payload.error).toBe(payload.errors.join('\n'));
+  return payload;
+}
+
+describe('invocation guard json output', () => {
+  test('check --bogusflag --json seals the guard error to stdout', async () => {
+    const result = await runGuardCase(['check', '--bogusflag', '--json']);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
+
+  test('check --bogusflag --format json seals the guard error to stdout', async () => {
+    const result = await runGuardCase([
+      'check',
+      '--bogusflag',
+      '--format',
+      'json',
+    ]);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
+
+  test('check --bogusflag --format=json seals the guard error to stdout', async () => {
+    const result = await runGuardCase([
+      'check',
+      '--bogusflag',
+      '--format=json',
+    ]);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
+
+  test('chek --json seals the unknown-command error to stdout', async () => {
+    const result = await runGuardCase(['chek', '--json']);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown command "chek"');
+  }, 30_000);
+
+  test('check --bogusflag without JSON intent keeps stdout empty', async () => {
+    const result = await runGuardCase(['check', '--bogusflag']);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
 });
