@@ -22,6 +22,22 @@ import type { PrompterShape } from '@xtarterize/app/ui/prompter.js';
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
+const distCore = vi.hoisted(() => ({
+  consola: undefined as typeof import('@xtarterize/core').consola | undefined,
+  logError: vi.fn<(message: string) => void>(),
+}));
+
+// App sources resolve @xtarterize/core to the built entry, so the terminal
+// badge test must observe that instance, not the root tsconfig src mapping
+// (same pattern as test/integration/session.test.ts). logError stays
+// call-through; only the dist consola handle is exposed.
+vi.mock('/packages/core/dist/index.mjs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@xtarterize/core')>();
+  distCore.consola = actual.consola;
+  distCore.logError.mockImplementation(actual.logError);
+  return { ...actual, logError: distCore.logError };
+});
+
 const CONFORMANCE_SUMMARY_REGEX = /conformant|Conformance audit/u;
 const INVALID_QUERY_LIMIT_REGEX = /Invalid --limit/u;
 const INVALID_QUERY_THRESHOLD_REGEX = /Invalid --threshold/u;
@@ -354,6 +370,86 @@ it('check --badge <file> --json writes the badge and keeps stdout a valid JSON p
         `aria-label="conformance: ${summary.conformant}/${summary.total} (0%)"`
       );
     } finally {
+      process.exitCode = 0;
+    }
+  });
+});
+
+it('check --badge <unwritable-path> --json emits the failure envelope on stdout', async () => {
+  await withProject(PROJECT_FILES, async ({ cwd }) => {
+    const badgePath = path.join(cwd, 'nonexistent-dir', 'badge.svg');
+
+    try {
+      const {
+        result: logs,
+        stderr,
+        stdout,
+      } = await captureStreams(async () => {
+        const { logs } = await captureConsole(async () => {
+          await checkCommand.run?.({
+            args: { badge: badgePath, cwd, json: true },
+          } as never);
+        });
+        return logs;
+      });
+
+      // Exactly one single-line JSON payload may land on stdout: the sealed
+      // failure envelope, with no audit summary after it.
+      expect(logs).toHaveLength(1);
+      expect(stdout.join('')).toBe('');
+      expect(stderr.join('')).not.toContain('errno');
+      expect(logs[0]).not.toContain('\n');
+      const output = JSON.parse(logs[0] ?? '') as {
+        badgePath: string;
+        error: string;
+        errors: Array<string>;
+        ok: boolean;
+      };
+      expect(output.ok).toBe(false);
+      expect(output.badgePath).toBe(badgePath);
+      expect(output.error).toContain('ENOENT');
+      expect(output.errors).toEqual([output.error]);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = 0;
+    }
+  });
+});
+
+it('check --badge <unwritable-path> seals to a clean terminal error', async () => {
+  await withProject(PROJECT_FILES, async ({ cwd }) => {
+    const badgePath = path.join(cwd, 'nonexistent-dir', 'badge.svg');
+    // The dist consola is silenced under NODE_ENV=test (level -1 in
+    // @xtarterize/core); raise it so the terminal error path is observable
+    // on stderr.
+    const distConsola = distCore.consola;
+    const previousConsolaLevel = distConsola?.level;
+    if (distConsola) {
+      distConsola.level = 3;
+    }
+    distCore.logError.mockClear();
+
+    try {
+      const { stderr, stdout } = await captureStreams(async () => {
+        await checkCommand.run?.({
+          args: { badge: badgePath, cwd },
+        } as never);
+      });
+
+      const stdoutText = stdout.join('');
+      const stderrText = stderr.join('');
+      expect(stdoutText).not.toContain('<svg');
+      expect(stdoutText).not.toContain('Conformance audit');
+      expect(stderrText).toContain('Failed to write badge');
+      expect(stderrText).not.toContain('errno');
+      expect(distCore.logError).toHaveBeenCalledWith(
+        expect.stringContaining(`Failed to write badge to ${badgePath}:`)
+      );
+      expect(process.exitCode).toBe(1);
+    } finally {
+      if (distConsola && previousConsolaLevel !== undefined) {
+        distConsola.level = previousConsolaLevel;
+      }
       process.exitCode = 0;
     }
   });
