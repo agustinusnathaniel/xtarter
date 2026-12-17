@@ -100,6 +100,30 @@ export function findFirstPositionalIndex(
   return -1;
 }
 
+/**
+ * Whether raw CLI tokens request machine-readable JSON output: `--json`,
+ * `--json=true`, or `--format json` / `--format=json`. `--` ends the scan
+ * (tokens after it are positionals, not flags).
+ */
+export function wantsJsonOutput(rawArgs: Array<string>): boolean {
+  for (let index = 0; index < rawArgs.length; index++) {
+    const token = rawArgs[index];
+    if (token === '--') {
+      return false;
+    }
+    if (token === '--json' || token === '--json=true') {
+      return true;
+    }
+    if (token === '--format=json') {
+      return true;
+    }
+    if (token === '--format' && rawArgs[index + 1] === 'json') {
+      return true;
+    }
+  }
+  return false;
+}
+
 interface KnownFlag {
   name: string;
   type: CliArgDefinition['type'];

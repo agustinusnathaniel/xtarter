@@ -26,9 +26,17 @@ import { getAllTasks } from '@xtarterize/tasks';
 import { Effect } from 'effect';
 
 import { mergeFileDiffs } from '@/ui/merge-file-diffs.js';
-import { reportPreflightFailure, reportSessionOutcome } from '@/ui/reporter.js';
+import {
+  reportCommandFailure,
+  reportPreflightFailure,
+  reportSessionOutcome,
+} from '@/ui/reporter.js';
 import type { RuntimeArgs, RuntimeContext } from '@/utils/runtime.js';
-import { resolveRuntimeContext } from '@/utils/runtime.js';
+import {
+  resolveRuntimeContext,
+  validateFormat,
+  wantsJsonMode,
+} from '@/utils/runtime.js';
 
 export type SessionOutcomeKind =
   'apply' | 'blocked' | 'cancelled' | 'dry-run' | 'empty';
@@ -379,6 +387,19 @@ export function openRuntime(
   options: Pick<SessionOpenOptions, 'allowInvalidProject'> = {}
 ): Effect.Effect<RuntimeContext | null, TaskError, ProcessRunner> {
   return Effect.gen(function* () {
+    const validated = validateFormat(args.format);
+    if ('error' in validated) {
+      yield* Effect.sync(() => {
+        reportCommandFailure(
+          wantsJsonMode(args),
+          { error: validated.error },
+          () => {
+            console.error(validated.error);
+          }
+        );
+      });
+      return null;
+    }
     const runtime = resolveRuntimeContext(args);
     yield* toTaskEffect('ensure-gitignore', () =>
       ensureXtarterizeGitignore(runtime.cwd)
