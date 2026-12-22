@@ -76,12 +76,42 @@ describe('injectVitePluginIntoCode plugin detection', () => {
     expect(result.generatedCode).toContain('checker({ typescript: true })');
   });
 
-  test('skips if the package is loaded with a dynamic import', () => {
-    const code = `import { defineConfig } from 'vite'\n\nexport default defineConfig({\n  plugins: [import('vite-plugin-checker').then((m) => m.default())],\n})\n`;
+  test.each([
+    [
+      'a dynamic import',
+      "import('vite-plugin-checker').then((m) => m.default())",
+    ],
+    ['require', "require('vite-plugin-checker').default()"],
+    ['a template literal', 'require(`vite-plugin-checker`).default()'],
+  ])('skips if the package is loaded with %s', (_label, call) => {
+    const code = `import { defineConfig } from 'vite'\n\nexport default defineConfig({\n  plugins: [${call}],\n})\n`;
 
     expect(injectVitePluginIntoCode(code, options).generatedCode).toBe(code);
   });
 
+  test.each([
+    "import checker from 'vite-plugin-checker/sub'",
+    "import checker = require('vite-plugin-checker')",
+  ])('skips next to %s', (line) => {
+    const code = `${line}\n\nexport default { plugins: [checker()] }\n`;
+
+    expect(injectVitePluginIntoCode(code, options).generatedCode).toBe(code);
+  });
+
+  test.each([
+    ['a commented-out import', "// import checker from 'vite-plugin-checker'"],
+    ['a plain string', "const name = 'vite-plugin-checker'"],
+    ['a sibling package', "import x from 'vite-plugin-checker-extra'"],
+  ])('injects plugin next to %s', (_label, line) => {
+    const code = `${line}\nexport default { plugins: [] }\n`;
+
+    expect(injectVitePluginIntoCode(code, options).generatedCode).toContain(
+      'checker({ typescript: true })'
+    );
+  });
+});
+
+describe('injectVitePluginIntoCode', () => {
   test('skips if the package is imported under a different local name', () => {
     const code = `import { defineConfig } from 'vite'\nimport myChecker from 'vite-plugin-checker'\n\nexport default defineConfig({\n  plugins: [myChecker()],\n})\n`;
 

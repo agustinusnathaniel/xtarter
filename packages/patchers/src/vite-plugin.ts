@@ -1,7 +1,7 @@
 import { parseExpression } from 'magicast';
 import { basename } from 'pathe';
 
-import { referencesModule } from '@/config-object.js';
+import { loadsPackage } from '@/config-object.js';
 import {
   detectIndent,
   generateCodeWithIndent,
@@ -53,7 +53,7 @@ export function injectVitePluginIntoCode(
     const indent = detectIndent(code);
     const mod = parseModuleWithIndent(code, indent);
 
-    if (referencesModule(code, importPath)) {
+    if (loadsPackage(mod, importPath)) {
       return { generatedCode: code, success: true };
     }
 

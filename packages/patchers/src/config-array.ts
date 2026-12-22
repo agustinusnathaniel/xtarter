@@ -1,10 +1,6 @@
 import { parseExpression } from 'magicast';
 
-import {
-  referencesModule,
-  resolveConfigObject,
-  resolvePath,
-} from '@/config-object.js';
+import { resolveConfigObject, resolvePath } from '@/config-object.js';
 import {
   detectIndent,
   generateCodeWithIndent,
@@ -30,7 +26,9 @@ export function appendConfigArrayImports(
   key: string,
   imports: Array<ConfigArrayImport>
 ): string | null {
-  const missing = imports.filter(({ from }) => !referencesModule(code, from));
+  const missing = imports.filter(
+    ({ from }) => !(code.includes(`"${from}"`) || code.includes(`'${from}'`))
+  );
   if (missing.length === 0) {
     return code;
   }
