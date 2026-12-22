@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { ensureXtarterizeGitignore } from '@core/ensure-gitignore.js';
 import { withTempDir } from '@test/helpers/temp.js';
-import { ensureXtarterizeGitignore } from '@xtarterize/core';
 import { describe, expect } from 'vite-plus/test';
 
 const HEADER = '# xtarterize internal artifacts';

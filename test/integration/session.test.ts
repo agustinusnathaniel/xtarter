@@ -33,7 +33,6 @@ const { mockGetAllTasks } = vi.hoisted(() => ({
 }));
 
 const coreMocks = vi.hoisted(() => ({
-  ensureXtarterizeGitignore: vi.fn(),
   executePlan: vi.fn(),
   planTasks: vi.fn(),
   runPreflight: vi.fn(),
@@ -46,15 +45,11 @@ const coreMocks = vi.hoisted(() => ({
 // tsconfig path mapping only covers root-level test imports).
 vi.mock('/packages/core/dist/index.mjs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xtarterize/core')>();
-  coreMocks.ensureXtarterizeGitignore.mockImplementation(
-    actual.ensureXtarterizeGitignore
-  );
   coreMocks.executePlan.mockImplementation(actual.executePlan);
   coreMocks.planTasks.mockImplementation(actual.planTasks);
   coreMocks.runPreflight.mockImplementation(actual.runPreflight);
   return {
     ...actual,
-    ensureXtarterizeGitignore: coreMocks.ensureXtarterizeGitignore,
     executePlan: coreMocks.executePlan,
     planTasks: coreMocks.planTasks,
     runPreflight: coreMocks.runPreflight,
@@ -141,7 +136,6 @@ describe('command session', () => {
       expect(reportSessionOutcome).toHaveBeenCalledTimes(1);
 
       const order = [
-        coreMocks.ensureXtarterizeGitignore.mock.invocationCallOrder[0],
         coreMocks.runPreflight.mock.invocationCallOrder[0],
         coreMocks.planTasks.mock.invocationCallOrder[0],
         coreMocks.executePlan.mock.invocationCallOrder[0],
@@ -151,11 +145,10 @@ describe('command session', () => {
     });
   });
 
-  test('runs one gitignore and one preflight pass per open', async () => {
+  test('runs one preflight pass per open', async () => {
     await withProject(PROJECT_FILES, async ({ cwd }) => {
       const session = await run(openSession({ cwd, quiet: true }));
       expect(session).not.toBeNull();
-      expect(coreMocks.ensureXtarterizeGitignore).toHaveBeenCalledTimes(1);
       expect(coreMocks.runPreflight).toHaveBeenCalledTimes(1);
 
       if (session) {
@@ -164,12 +157,10 @@ describe('command session', () => {
           await run(session.apply([task.task]));
         }
       }
-      // Plan and execute must not repeat open's side effects.
-      expect(coreMocks.ensureXtarterizeGitignore).toHaveBeenCalledTimes(1);
+      // Plan and execute must not repeat it.
       expect(coreMocks.runPreflight).toHaveBeenCalledTimes(1);
 
       await run(openSession({ cwd, quiet: true }));
-      expect(coreMocks.ensureXtarterizeGitignore).toHaveBeenCalledTimes(2);
       expect(coreMocks.runPreflight).toHaveBeenCalledTimes(2);
     });
   });

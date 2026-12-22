@@ -14,7 +14,6 @@ import type {
   TaskStatus,
 } from '@xtarterize/core';
 import {
-  ensureXtarterizeGitignore,
   executePlan,
   loadSelectionConfig,
   logInfo,
@@ -243,8 +242,7 @@ export function openSession(
 }
 
 /**
- * Open the runtime context: ensure the gitignore entry and run preflight,
- * rendering a failure as terminal or JSON text and failing the process.
+ * Open the runtime context: run preflight, rendering a failure as terminal or JSON text and failing the process.
  * Commands that need no task state (`restore`, `undo`, `doctor`) stop here.
  */
 export function openRuntime(
@@ -262,9 +260,6 @@ export function openRuntime(
       return null;
     }
     const runtime = resolveRuntimeContext(args);
-    yield* toTaskEffect('ensure-gitignore', () =>
-      ensureXtarterizeGitignore(runtime.cwd)
-    );
     const preflight = yield* toTaskEffect('preflight', () =>
       runPreflight(runtime.cwd)
     );

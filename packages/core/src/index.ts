@@ -44,8 +44,6 @@ export type {
   DiagnosticGroup,
 } from '@/diagnostics.js';
 export { runDiagnostics } from '@/diagnostics.js';
-// Gitignore management
-export { ensureXtarterizeGitignore } from '@/ensure-gitignore.js';
 export {
   BackupError,
   DepsInstallError,

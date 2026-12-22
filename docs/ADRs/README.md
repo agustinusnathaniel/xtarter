@@ -53,6 +53,7 @@ Records at the top level apply across areas. The rest are grouped by the area in
 - ADR-044: [ESLint and Prettier Are Unsupported](xtarterize/044-eslint-and-prettier-unsupported.md)
 - ADR-045: [Vite+ Lint and Format Settings Live in the Vite Config](xtarterize/045-vite-plus-lint-and-format-blocks.md)
 - ADR-046: [Landmines on New Oxlint Configs](xtarterize/046-landmines-on-new-oxlint-configs.md)
+- ADR-047: [Ignore Run State When Saving Backups](xtarterize/047-ignore-run-state-when-saving-backups.md)
 
 ### create-xtarter-app
 
