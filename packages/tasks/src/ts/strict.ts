@@ -69,6 +69,7 @@ export const strictTask = defineTask({
     'typing',
   ],
   label: 'tsconfig - strict compiler options',
+  scope: 'both',
   targets: [
     {
       filepath: 'tsconfig.json',

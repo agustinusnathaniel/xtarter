@@ -10,24 +10,42 @@ export function normalizeCommand(cmd: string): string {
   return cmd.replace(/\s+/gu, ' ').trim();
 }
 
-export function extractTool(cmd: string): string | null {
+interface ToolAndArgs {
+  args: string;
+  tool: string;
+}
+
+function extractToolAndArgs(cmd: string): ToolAndArgs | null {
   const norm = normalizeCommand(cmd);
   const toolMatch = norm.match(TOOL_PATTERN);
   if (toolMatch) {
-    return toolMatch[1].toLowerCase();
+    return {
+      args: norm.slice(toolMatch[0].length).trimStart(),
+      tool: toolMatch[1].toLowerCase(),
+    };
   }
-  const runnerMatch = norm.match(RUNNER_PATTERN);
-  if (runnerMatch) {
-    const toolInCmd = runnerMatch[2].match(TOOL_PATTERN);
+  const runnerArgs = norm.match(RUNNER_PATTERN)?.[2];
+  if (runnerArgs) {
+    const toolInCmd = runnerArgs.match(TOOL_PATTERN);
     if (toolInCmd) {
-      return toolInCmd[1].toLowerCase();
+      return {
+        args: runnerArgs.slice(toolInCmd[0].length).trimStart(),
+        tool: toolInCmd[1].toLowerCase(),
+      };
     }
   }
   const pmMatch = norm.match(PM_SCRIPT_REF_PATTERN);
   if (pmMatch) {
-    return pmMatch[1];
+    return {
+      args: norm.slice(pmMatch[0].length).trimStart(),
+      tool: pmMatch[1],
+    };
   }
   return null;
+}
+
+export function extractTool(cmd: string): string | null {
+  return extractToolAndArgs(cmd)?.tool ?? null;
 }
 
 function extractCompositeTasks(cmd: string): string | null {
@@ -98,17 +116,16 @@ export function areEquivalent(a: string, b: string): boolean {
     return false;
   }
 
-  const toolA = extractTool(normA);
-  const toolB = extractTool(normB);
-  if (toolA === null || toolB === null) {
+  const extractedA = extractToolAndArgs(normA);
+  const extractedB = extractToolAndArgs(normB);
+  if (extractedA === null || extractedB === null) {
     return false;
   }
+  const { args: argsA, tool: toolA } = extractedA;
+  const { args: argsB, tool: toolB } = extractedB;
   if (normalizeTool(toolA) !== normalizeTool(toolB)) {
     return false;
   }
-
-  const argsA = normA.slice(toolA.length).trimStart();
-  const argsB = normB.slice(toolB.length).trimStart();
   const trimTrailingDot = (args: string) =>
     args.replace(/(?<trailing>\s+\.)?\s*$/u, '').trim();
   if (trimTrailingDot(argsA) === trimTrailingDot(argsB)) {

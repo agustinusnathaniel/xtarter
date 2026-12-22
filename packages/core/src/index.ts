@@ -21,6 +21,7 @@ export {
   listBackups,
   readRunManifest,
   restoreBackup,
+  toBackupError,
   writeRunManifest,
 } from '@/backup.js';
 export {
@@ -28,6 +29,7 @@ export {
   findUnknownFlags,
   suggestSimilar,
   validateInvocation,
+  wantsJsonOutput,
 } from '@/cli-args.js';
 // Detection types
 export type {

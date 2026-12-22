@@ -95,6 +95,7 @@ export function createBiomeTask(options: LintTaskOptions = {}): Task {
     id: 'lint/biome',
     keywords: ['biome', 'linter', 'formatter', 'lint', 'format', 'all-in-one'],
     label: 'Biome (lint + format)',
+    scope: 'both',
     targets: (_cwd, profile) => [
       {
         ...BIOME_FILE,
@@ -110,5 +111,3 @@ export function createBiomeTask(options: LintTaskOptions = {}): Task {
     ],
   });
 }
-
-export const biomeTask = createBiomeTask();

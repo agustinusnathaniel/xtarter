@@ -9,7 +9,7 @@ import type { CliError, CliServices } from '@/runtime.js';
 import { reportCommandFailure } from '@/ui/reporter.js';
 import { sharedRunArgs } from '@/utils/args.js';
 import type { RuntimeContext } from '@/utils/runtime.js';
-import { resolveRuntimeContext } from '@/utils/runtime.js';
+import { wantsJsonMode } from '@/utils/runtime.js';
 
 interface ComposeArgs {
   compose?: string;
@@ -83,7 +83,7 @@ export function initProgram(
     if (args.compose && args.threshold !== undefined) {
       const validated = resolveComposeThreshold(args);
       if ('error' in validated) {
-        const jsonMode = resolveRuntimeContext(args).format === 'json';
+        const jsonMode = wantsJsonMode(args);
         yield* Effect.sync(() => {
           reportCommandFailure(jsonMode, { error: validated.error }, () => {
             console.error(validated.error);

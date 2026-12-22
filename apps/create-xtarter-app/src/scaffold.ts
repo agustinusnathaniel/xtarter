@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rm } from 'node:fs/promises';
-import { basename, resolve } from 'node:path';
+import { mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
 import { logWarn } from '@xtarterize/core/plain';
 
 import type { TemplateConfig } from '@/templates/registry';
@@ -33,9 +33,9 @@ export interface ScaffoldResult {
 }
 
 /**
- * Validate the target directory and apply `--force` overwrite semantics.
- * Creation is owned by `scaffoldProject` so a failed scaffold can clean up
- * the directory it created.
+ * Refuse a non-empty target directory unless `--force` is set. Nothing is
+ * deleted here: `scaffoldProject` replaces the contents once the template has
+ * been downloaded.
  */
 export async function prepareProjectDir(
   projectName: string,
@@ -55,13 +55,44 @@ export async function prepareProjectDir(
     logWarn(
       `Directory "${projectPath}" exists and is not empty. Overwriting...`
     );
-    await rm(projectPath, { force: true, recursive: true });
     return;
   }
 
-  throw new Error(
+  throw notEmptyError(projectName);
+}
+
+function notEmptyError(projectName: string): Error {
+  return new Error(
     `Directory "${projectName}" already exists and is not empty. Use --force to overwrite.`
   );
+}
+
+/**
+ * Download the template, then replace whatever the directory holds with it.
+ * A failed download leaves the directory as it was. Staging sits inside the
+ * target, so this needs no write access to its parent and never crosses file
+ * systems.
+ */
+async function replaceWithTemplate(
+  projectPath: string,
+  source: { ref?: string; template: TemplateConfig }
+): Promise<void> {
+  const stagingPath = await mkdtemp(join(projectPath, '.create-xtarter-app-'));
+  try {
+    const { downloadTemplateFiles } = await import('@/utils/download');
+    await downloadTemplateFiles({ ...source, targetPath: stagingPath });
+
+    for (const entry of await readdir(projectPath)) {
+      if (entry !== basename(stagingPath)) {
+        await rm(join(projectPath, entry), { force: true, recursive: true });
+      }
+    }
+    for (const entry of await readdir(stagingPath)) {
+      await rename(join(stagingPath, entry), join(projectPath, entry));
+    }
+  } finally {
+    await rm(stagingPath, { force: true, recursive: true }).catch(() => {});
+  }
 }
 
 /**
@@ -78,25 +109,21 @@ export async function scaffoldProject(
     template,
     packageManager,
     cleanCI,
+    force,
     initGit,
     ref,
     skipDownload,
   } = options;
 
-  let createdDir = false;
-  if (!existsSync(projectPath)) {
-    await mkdir(projectPath, { recursive: true });
-    createdDir = true;
-  }
+  const createdDir = !existsSync(projectPath);
+  await mkdir(projectPath, { recursive: true });
 
   try {
     if (!skipDownload) {
-      const { downloadTemplateFiles } = await import('@/utils/download');
-      await downloadTemplateFiles({
-        ref,
-        targetPath: projectPath,
-        template,
-      });
+      if (!force && (await readdir(projectPath)).length > 0) {
+        throw notEmptyError(projectName);
+      }
+      await replaceWithTemplate(projectPath, { ref, template });
     }
 
     await modifyPackageJson({

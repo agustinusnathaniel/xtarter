@@ -1,5 +1,5 @@
-import { npmrcTask } from '@tasks/npmrc.js';
 import { lintStagedTask } from '@tasks/quality/lint-staged.js';
+import { npmrcTask } from '@tasks/scripts/npmrc.js';
 import {
   fixtureDir,
   fixtureProfile,

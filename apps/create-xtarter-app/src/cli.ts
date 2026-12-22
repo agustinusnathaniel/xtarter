@@ -113,8 +113,8 @@ async function promptProjectDetails(
     (useDefaults ? false : await promptCleanCI());
   const shouldInitGit =
     args.git === false ? false : useDefaults || (await promptGitInit());
-  // Resolve the target last: `--force` must not delete an existing
-  // directory before every explicit input has been validated.
+  // Validate the target last, so invalid input is reported before the
+  // `--force` overwrite warning.
   await prepareProjectDir(
     projectName,
     projectPath,
@@ -158,6 +158,7 @@ async function scaffoldAndInstall(options: {
   const { details, args, quiet, json } = options;
   const result = await scaffoldProject({
     cleanCI: details.shouldCleanCI,
+    force: args.force as boolean | undefined,
     initGit: details.shouldInitGit,
     packageManager: details.packageManager,
     projectName: details.projectName,

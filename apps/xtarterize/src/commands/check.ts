@@ -5,7 +5,13 @@ import type {
   ResolvedTask,
   ResolveTiming,
 } from '@xtarterize/core';
-import { logSuccess, pc, runDiagnostics, statusTag } from '@xtarterize/core';
+import {
+  logError,
+  logSuccess,
+  pc,
+  runDiagnostics,
+  statusTag,
+} from '@xtarterize/core';
 
 import { cliCommand } from '@/commands/command.js';
 import { runCliProgram } from '@/runtime.js';
@@ -17,7 +23,8 @@ import {
   countCheckSummary,
   formatCheckResult,
 } from '@/ui/json-formatter.js';
-import { commonArgs } from '@/utils/args.js';
+import { reportCommandFailure } from '@/ui/reporter.js';
+import { commonArgs, formatArgs } from '@/utils/args.js';
 import { diagnosticIcon, taskStatusIcon } from '@/utils/display.js';
 import type { RuntimeContext } from '@/utils/runtime.js';
 import { printTiming } from '@/utils/timing-display.js';
@@ -35,12 +42,13 @@ export const checkCommand = cliCommand({
       type: 'string',
     },
     ...commonArgs,
+    ...formatArgs,
   },
   description: 'Audit current conformance status',
   name: 'check',
   program: async (args) => {
     const session = await runCliProgram(openSession(args), {
-      jsonMode: args.json === true,
+      jsonMode: args.json === true || args.format === 'json',
     });
     if (!session) {
       return;
@@ -68,12 +76,15 @@ export const checkCommand = cliCommand({
       diagnostics: allDiagnostics,
       tasks,
     });
-    await handleBadgeOutput({
+    const badgeWritten = await handleBadgeOutput({
       badge: args.badge,
       conformant,
       ctx,
       total,
     });
+    if (!badgeWritten) {
+      return;
+    }
     renderCheckSummary({
       badgeToStdout,
       conformant,
@@ -107,10 +118,10 @@ async function handleBadgeOutput(options: {
   ctx: RuntimeContext;
   conformant: number;
   total: number;
-}) {
+}): Promise<boolean> {
   const { badge, ctx, conformant, total } = options;
   if (!badge) {
-    return;
+    return true;
   }
   const svg = generateBadgeSvg({ conformant, total });
   let badgePath = badge;
@@ -120,16 +131,29 @@ async function handleBadgeOutput(options: {
     } else {
       process.stdout.write(svg);
     }
-    return;
+    return true;
   }
   const stat = await fs.stat(badgePath).catch(() => null);
   if (stat?.isDirectory()) {
     badgePath = path.join(badgePath, 'conformance.svg');
   }
-  await fs.writeFile(badgePath, svg, 'utf-8');
+  try {
+    await fs.writeFile(badgePath, svg, 'utf-8');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    reportCommandFailure(
+      ctx.format === 'json',
+      { badgePath, error: message },
+      () => {
+        logError(`Failed to write badge to ${badgePath}: ${message}`);
+      }
+    );
+    return false;
+  }
   if (ctx.format !== 'json') {
     logSuccess(`Badge written to ${badgePath}`);
   }
+  return true;
 }
 
 function renderCheckSummary(options: {

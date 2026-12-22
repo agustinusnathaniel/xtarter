@@ -49,6 +49,16 @@ export async function runCliProgram<A, E>(
     return exit.value;
   }
   if (Cause.hasInterruptsOnly(exit.cause)) {
+    if (options.jsonMode) {
+      console.log(
+        JSON.stringify({
+          cancelled: true,
+          errors: [],
+          message: 'Cancelled',
+          ok: false,
+        })
+      );
+    }
     process.exitCode = 0;
     return undefined;
   }

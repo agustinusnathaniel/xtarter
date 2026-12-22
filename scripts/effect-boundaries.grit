@@ -5,7 +5,7 @@ or {
       `runPromiseExit`,
       `runSync`
     },
-    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036). Return the Effect to the caller instead of running it here.")
   },
   `($receiver.$method)($...)` as $call where {
     $method <: or {
@@ -13,16 +13,16 @@ or {
       `runPromiseExit`,
       `runSync`
     },
-    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036). Return the Effect to the caller instead of running it here.")
   },
   `$receiver?.runPromise($...)` as $call where {
-    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036). Return the Effect to the caller instead of running it here.")
   },
   `$receiver?.runPromiseExit($...)` as $call where {
-    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036). Return the Effect to the caller instead of running it here.")
   },
   `$receiver?.runSync($...)` as $call where {
-    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036). Return the Effect to the caller instead of running it here.")
   },
   `$fn($...)` as $call where {
     $fn <: or {
@@ -30,7 +30,7 @@ or {
       `runPromiseExit`,
       `runSync`
     },
-    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036). Return the Effect to the caller instead of running it here.")
   },
   `($fn)($...)` as $call where {
     $fn <: or {
@@ -38,16 +38,16 @@ or {
       `runPromiseExit`,
       `runSync`
     },
-    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never run them. Only apps/xtarterize/src/runtime.ts may call a runtime (ADR 036). Return the Effect to the caller instead of running it here.")
   },
   `new ManagedRuntime($...)` as $call where {
-    register_diagnostic(span=$call, message="Packages must return Effects, never build a runtime. Only apps/xtarterize/src/runtime.ts owns the Effect runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never build a runtime. Only apps/xtarterize/src/runtime.ts owns the Effect runtime (ADR 036). Return the Effect instead; build the runtime once in apps/xtarterize/src/runtime.ts.")
   },
   `ManagedRuntime.make($...)` as $call where {
-    register_diagnostic(span=$call, message="Packages must return Effects, never build a runtime. Only apps/xtarterize/src/runtime.ts owns the Effect runtime (ADR 036).")
+    register_diagnostic(span=$call, message="Packages must return Effects, never build a runtime. Only apps/xtarterize/src/runtime.ts owns the Effect runtime (ADR 036). Return the Effect instead; build the runtime once in apps/xtarterize/src/runtime.ts.")
   },
   JsObjectBindingPattern() as $pattern where {
     $pattern <: contains r"^run(?:Promise|PromiseExit|Sync)$",
-    register_diagnostic(span=$pattern, message="Do not destructure a runtime entry point. Packages must return Effects; only apps/xtarterize/src/runtime.ts may run them (ADR 036).")
+    register_diagnostic(span=$pattern, message="Do not destructure a runtime entry point. Packages must return Effects; only apps/xtarterize/src/runtime.ts may run them (ADR 036). Call the entry point on its receiver, or return the Effect without running it.")
   }
 }

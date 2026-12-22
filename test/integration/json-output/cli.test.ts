@@ -1,6 +1,8 @@
 // biome-ignore lint/style/noExcessiveLinesPerFile: cli JSON-output journey pins query/init validation in one file matching existing harness; split deferred.
+import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   captureConsole,
   captureJson,
@@ -12,12 +14,29 @@ import { runCli } from '@test/helpers/run.js';
 import { withTempDir } from '@test/helpers/temp.js';
 import { checkCommand } from '@xtarterize/app/commands/check.js';
 import { diffCommand } from '@xtarterize/app/commands/diff.js';
+import { doctorCommand } from '@xtarterize/app/commands/doctor.js';
 import { initCommand, initProgram } from '@xtarterize/app/commands/init.js';
 import { listCommand } from '@xtarterize/app/commands/list.js';
 import { queryCommand } from '@xtarterize/app/commands/query.js';
 import type { PrompterShape } from '@xtarterize/app/ui/prompter.js';
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vite-plus/test';
+
+const distCore = vi.hoisted(() => ({
+  consola: undefined as typeof import('@xtarterize/core').consola | undefined,
+  logError: vi.fn<(message: string) => void>(),
+}));
+
+// App sources resolve @xtarterize/core to the built entry, so the terminal
+// badge test must observe that instance, not the root tsconfig src mapping
+// (same pattern as test/integration/session.test.ts). logError stays
+// call-through; only the dist consola handle is exposed.
+vi.mock('/packages/core/dist/index.mjs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@xtarterize/core')>();
+  distCore.consola = actual.consola;
+  distCore.logError.mockImplementation(actual.logError);
+  return { ...actual, logError: distCore.logError };
+});
 
 const CONFORMANCE_SUMMARY_REGEX = /conformant|Conformance audit/u;
 const INVALID_QUERY_LIMIT_REGEX = /Invalid --limit/u;
@@ -356,6 +375,86 @@ it('check --badge <file> --json writes the badge and keeps stdout a valid JSON p
   });
 });
 
+it('check --badge <unwritable-path> --json emits the failure envelope on stdout', async () => {
+  await withProject(PROJECT_FILES, async ({ cwd }) => {
+    const badgePath = path.join(cwd, 'nonexistent-dir', 'badge.svg');
+
+    try {
+      const {
+        result: logs,
+        stderr,
+        stdout,
+      } = await captureStreams(async () => {
+        const { logs } = await captureConsole(async () => {
+          await checkCommand.run?.({
+            args: { badge: badgePath, cwd, json: true },
+          } as never);
+        });
+        return logs;
+      });
+
+      // Exactly one single-line JSON payload may land on stdout: the sealed
+      // failure envelope, with no audit summary after it.
+      expect(logs).toHaveLength(1);
+      expect(stdout.join('')).toBe('');
+      expect(stderr.join('')).not.toContain('errno');
+      expect(logs[0]).not.toContain('\n');
+      const output = JSON.parse(logs[0] ?? '') as {
+        badgePath: string;
+        error: string;
+        errors: Array<string>;
+        ok: boolean;
+      };
+      expect(output.ok).toBe(false);
+      expect(output.badgePath).toBe(badgePath);
+      expect(output.error).toContain('ENOENT');
+      expect(output.errors).toEqual([output.error]);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = 0;
+    }
+  });
+});
+
+it('check --badge <unwritable-path> seals to a clean terminal error', async () => {
+  await withProject(PROJECT_FILES, async ({ cwd }) => {
+    const badgePath = path.join(cwd, 'nonexistent-dir', 'badge.svg');
+    // The dist consola is silenced under NODE_ENV=test (level -1 in
+    // @xtarterize/core); raise it so the terminal error path is observable
+    // on stderr.
+    const distConsola = distCore.consola;
+    const previousConsolaLevel = distConsola?.level;
+    if (distConsola) {
+      distConsola.level = 3;
+    }
+    distCore.logError.mockClear();
+
+    try {
+      const { stderr, stdout } = await captureStreams(async () => {
+        await checkCommand.run?.({
+          args: { badge: badgePath, cwd },
+        } as never);
+      });
+
+      const stdoutText = stdout.join('');
+      const stderrText = stderr.join('');
+      expect(stdoutText).not.toContain('<svg');
+      expect(stdoutText).not.toContain('Conformance audit');
+      expect(stderrText).toContain('Failed to write badge');
+      expect(stderrText).not.toContain('errno');
+      expect(distCore.logError).toHaveBeenCalledWith(
+        expect.stringContaining(`Failed to write badge to ${badgePath}:`)
+      );
+      expect(process.exitCode).toBe(1);
+    } finally {
+      if (distConsola && previousConsolaLevel !== undefined) {
+        distConsola.level = previousConsolaLevel;
+      }
+      process.exitCode = 0;
+    }
+  });
+});
+
 it('check --badge - keeps stdout a clean SVG and routes the audit to stderr', async () => {
   await withProject(PROJECT_FILES, async ({ cwd }) => {
     try {
@@ -652,4 +751,317 @@ describe('init --compose threshold terminal validation', () => {
       }
     });
   }, 60_000);
+});
+
+describe('format json flag parity', () => {
+  test('check --format json emits the same machine-readable payload as --json', async () => {
+    // Catches the flag-parity hole: check rejected `--format json` with
+    // "Unknown option" and empty stdout, so uniform `--format json`
+    // automation crashed on `JSON.parse(stdout)`.
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await checkCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        })) as {
+          diagnostics: Array<unknown>;
+          errors: Array<string>;
+          ok: boolean;
+          summary: { conformant: number; total: number };
+          tasks: Array<unknown>;
+        };
+
+        expect(typeof output.ok).toBe('boolean');
+        expect(Array.isArray(output.tasks)).toBe(true);
+        expect(Array.isArray(output.diagnostics)).toBe(true);
+        expect(Array.isArray(output.errors)).toBe(true);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+});
+
+describe('format json flag parity', () => {
+  test('list --format json emits the same machine-readable payload as --json', async () => {
+    // Catches the flag-parity hole: list rejected `--format json` with
+    // "Unknown option" and empty stdout, breaking uniform automation.
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await listCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        })) as {
+          errors: Array<string>;
+          ok: boolean;
+          tasks: Array<{ id: string }>;
+        };
+
+        expect(output.ok).toBe(true);
+        expect(Array.isArray(output.tasks)).toBe(true);
+        expect(output.tasks.length).toBeGreaterThan(0);
+        expect(typeof output.tasks[0]?.id).toBe('string');
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+});
+
+describe('format json flag parity', () => {
+  test('query --format json emits the same machine-readable payload as --json', async () => {
+    // Catches the flag-parity hole: query rejected `--format json` with
+    // "Unknown option" and empty stdout, breaking uniform automation.
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await queryCommand.run?.({
+            args: { cwd, format: 'json', query: 'ci with linting' },
+          } as never);
+        })) as {
+          count: number;
+          ok: boolean;
+          query: string;
+          type: string;
+        };
+
+        expect(output.ok).toBe(true);
+        expect(output.type).toBe('query');
+        expect(output.query).toBe('ci with linting');
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+});
+
+describe('format json flag parity', () => {
+  test('doctor --format json emits the same machine-readable payload as --json', async () => {
+    // Catches the flag-parity hole: doctor rejected `--format json` with
+    // "Unknown option" and empty stdout, breaking uniform automation.
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await doctorCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        })) as {
+          diagnostics: Array<unknown>;
+          errors: Array<string>;
+          ok: boolean;
+        };
+
+        expect(typeof output.ok).toBe('boolean');
+        expect(Array.isArray(output.diagnostics)).toBe(true);
+        expect(Array.isArray(output.errors)).toBe(true);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  }, 60_000);
+});
+
+describe('format json flag parity', () => {
+  test('check, list, query, and doctor declare the --format flag they honor', () => {
+    // Catches the declaration hole: the runtime already honored
+    // `--format json` via `resolveRuntimeContext`, but citty rejected it as
+    // "Unknown option" because the flag was missing from `args`, leaving
+    // stdout empty so `JSON.parse(stdout)` crashed in automation.
+    for (const command of [
+      checkCommand,
+      listCommand,
+      queryCommand,
+      doctorCommand,
+    ]) {
+      expect(command.args?.format).toMatchObject({ type: 'string' });
+    }
+  });
+});
+
+describe('query missing query json output', () => {
+  test('query query is optional so JSON mode reaches the machine-readable envelope', () => {
+    // Catches the stdout-contract hole: a required positional makes citty
+    // print help to stdout in JSON mode (`query --format json` without a
+    // query), so `JSON.parse(stdout)` crashes. Marking the arg optional lets
+    // the missing-query guard emit the sealed
+    // `{ error, errors, ok:false }` envelope instead, matching `add taskId`.
+    expect(queryCommand.args?.query).toMatchObject({
+      required: false,
+      type: 'positional',
+    });
+  });
+
+  test('query without query in JSON mode emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await queryCommand.run?.({
+            args: { cwd, json: true },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/Query required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+
+  test('query without query with --format json emits a machine-readable error', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await queryCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/Query required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+});
+
+// Spawned-bin harness for the invocation guard, modeled on
+// test/integration/sigint.test.ts: the guard lives in the built entry's
+// citty plugin setup and calls process.exit, so only a real subprocess can
+// observe stdout/stderr/exit. Requires apps/xtarterize/dist/index.mjs built
+// from current src.
+const GUARD_CLI_ENTRY = fileURLToPath(
+  new URL('../../../apps/xtarterize/dist/index.mjs', import.meta.url)
+);
+
+interface SpawnedCliResult {
+  code: number | null;
+  stderr: string;
+  stdout: string;
+}
+
+function runBuiltCli(
+  cwd: string,
+  args: Array<string>
+): Promise<SpawnedCliResult> {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env, NO_COLOR: '1' };
+    // CI forces quiet mode in clack; an undefined entry is omitted from
+    // the spawned environment (sigint.test.ts pattern).
+    env.CI = undefined;
+    const child = spawn(process.execPath, [GUARD_CLI_ENTRY, ...args], {
+      cwd,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr?.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      resolve({ code, stderr, stdout });
+    });
+  });
+}
+
+async function runGuardCase(args: Array<string>): Promise<SpawnedCliResult> {
+  let result: SpawnedCliResult | undefined;
+  await withTempDir('xtarterize-guard-json-', async (cwd) => {
+    await fs.writeFile(
+      path.join(cwd, 'package.json'),
+      JSON.stringify({ name: 'guard-json-fixture', version: '1.0.0' })
+    );
+    result = await runBuiltCli(cwd, args);
+  });
+  if (result === undefined) {
+    throw new Error('Spawned CLI produced no result');
+  }
+  return result;
+}
+
+function expectGuardEnvelope(result: SpawnedCliResult): {
+  error: string;
+  errors: Array<string>;
+  ok: boolean;
+} {
+  expect(
+    result.stdout.trim().length,
+    `Expected a sealed JSON envelope on stdout\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`
+  ).toBeGreaterThan(0);
+  const payload = JSON.parse(result.stdout) as {
+    error: string;
+    errors: Array<string>;
+    ok: boolean;
+  };
+  expect(payload.ok).toBe(false);
+  expect(typeof payload.error).toBe('string');
+  expect(payload.error.length).toBeGreaterThan(0);
+  expect(Array.isArray(payload.errors)).toBe(true);
+  expect(payload.errors.length).toBeGreaterThan(0);
+  for (const line of payload.errors) {
+    expect(typeof line).toBe('string');
+  }
+  expect(payload.error).toBe(payload.errors.join('\n'));
+  return payload;
+}
+
+describe('invocation guard json output', () => {
+  test('check --bogusflag --json seals the guard error to stdout', async () => {
+    const result = await runGuardCase(['check', '--bogusflag', '--json']);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
+
+  test('check --bogusflag --format json seals the guard error to stdout', async () => {
+    const result = await runGuardCase([
+      'check',
+      '--bogusflag',
+      '--format',
+      'json',
+    ]);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
+
+  test('check --bogusflag --format=json seals the guard error to stdout', async () => {
+    const result = await runGuardCase([
+      'check',
+      '--bogusflag',
+      '--format=json',
+    ]);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
+
+  test('chek --json seals the unknown-command error to stdout', async () => {
+    const result = await runGuardCase(['chek', '--json']);
+    expect(result.code).toBe(1);
+    expectGuardEnvelope(result);
+    expect(result.stderr).toContain('Unknown command "chek"');
+  }, 30_000);
+
+  test('check --bogusflag without JSON intent keeps stdout empty', async () => {
+    const result = await runGuardCase(['check', '--bogusflag']);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('Unknown option --bogusflag');
+  }, 30_000);
 });

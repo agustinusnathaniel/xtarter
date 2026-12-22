@@ -6,13 +6,14 @@ import { cliCommand } from '@/commands/command.js';
 import { runCliProgram } from '@/runtime.js';
 import { openRuntime } from '@/session.js';
 import { formatDoctorResult } from '@/ui/json-formatter.js';
-import { commonArgs } from '@/utils/args.js';
+import { commonArgs, formatArgs } from '@/utils/args.js';
 import { diagnosticIcon } from '@/utils/display.js';
 import { printTiming } from '@/utils/timing-display.js';
 
 export const doctorCommand = cliCommand({
   args: {
     ...commonArgs,
+    ...formatArgs,
     verbose: {
       description: 'Show additional system information',
       type: 'boolean',
@@ -27,7 +28,7 @@ export const doctorCommand = cliCommand({
       openRuntime(args, {
         allowInvalidProject: true,
       }),
-      { jsonMode: args.json === true }
+      { jsonMode: args.json === true || args.format === 'json' }
     );
     if (!runtime) {
       return;

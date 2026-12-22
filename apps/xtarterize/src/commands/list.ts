@@ -4,17 +4,17 @@ import { cliCommand } from '@/commands/command.js';
 import { runCliProgram } from '@/runtime.js';
 import { openSession } from '@/session.js';
 import { formatListResult } from '@/ui/json-formatter.js';
-import { commonArgs } from '@/utils/args.js';
+import { commonArgs, formatArgs } from '@/utils/args.js';
 import { taskStatusIcon } from '@/utils/display.js';
 import { printTiming } from '@/utils/timing-display.js';
 
 export const listCommand = cliCommand({
-  args: commonArgs,
+  args: { ...commonArgs, ...formatArgs },
   description: 'List all available tasks',
   name: 'list',
   program: async (args) => {
     const session = await runCliProgram(openSession(args), {
-      jsonMode: args.json === true,
+      jsonMode: args.json === true || args.format === 'json',
     });
     if (!session) {
       return;

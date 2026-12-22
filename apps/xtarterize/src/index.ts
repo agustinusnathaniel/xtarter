@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createInvocationGuard } from '@xtarterize/core';
+import { createInvocationGuard, wantsJsonOutput } from '@xtarterize/core';
 import { defineCommand, runMain } from 'citty';
 
 import { abortCliProgram } from '@/runtime.js';
@@ -52,6 +52,7 @@ const main = defineCommand({
   plugins: [
     createInvocationGuard({
       commandLabel: 'xtarterize',
+      resolveJsonMode: wantsJsonOutput,
       requireKnownSubcommand: true,
       subcommands: subcommandLoaders,
     }),

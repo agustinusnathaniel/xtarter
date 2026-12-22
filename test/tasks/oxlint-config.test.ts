@@ -4,12 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import {
-  createOxfmtTask,
-  createOxlintTask,
-  oxfmtTask,
-  oxlintTask,
-} from '@tasks/lint/oxlint.js';
+import { createOxfmtTask, createOxlintTask } from '@tasks/lint/oxlint.js';
 import type { FixtureName } from '@test/helpers/project.js';
 import {
   fixtureDir,
@@ -20,6 +15,8 @@ import { depsOf, diffsOf, run, statusOf } from '@test/helpers/run.js';
 import type { ProjectProfile } from '@xtarterize/core';
 import { describe, expect } from 'vite-plus/test';
 
+const oxfmtTask = createOxfmtTask();
+const oxlintTask = createOxlintTask();
 const ejectedOxlintTask = createOxlintTask({ eject: true });
 const ejectedOxfmtTask = createOxfmtTask({ eject: true });
 

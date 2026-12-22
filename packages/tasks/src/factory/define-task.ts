@@ -79,7 +79,7 @@ export interface TaskSpec {
   /** Extra search keywords, assembled into `searchMeta`. */
   keywords?: Array<string>;
   label: string;
-  scope?: TaskScope;
+  scope: TaskScope;
   targets?: Array<TaskTarget> | SpecTargetResolver;
 }
 

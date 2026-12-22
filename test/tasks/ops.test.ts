@@ -45,6 +45,7 @@ describe('defineTask failure labeling', () => {
       group: 'Test',
       id: 'test/labels',
       label: 'Labels',
+      scope: 'both',
       targets: () => {
         throw new Error('targets-boom');
       },
@@ -70,6 +71,7 @@ describe('defineTask failure labeling', () => {
       group: 'Test',
       id: 'test/effect-labels',
       label: 'Effect labels',
+      scope: 'both',
     });
 
     await expect(run(task.apply('/tmp', profile))).rejects.toThrow(

@@ -125,6 +125,23 @@ describe('areEquivalent', () => {
     test('returns true for release-it vs standard-version', () => {
       expect(areEquivalent('release-it', 'standard-version')).toBe(true);
     });
+
+    test('returns true for the same tool behind an npx runner', () => {
+      expect(areEquivalent('npx biome check', 'biome check .')).toBe(true);
+    });
+
+    test('returns true when the runner prefix is on the other side', () => {
+      expect(areEquivalent('biome check .', 'npx biome check')).toBe(true);
+    });
+
+    test('returns true for yarn and bun runner prefixes', () => {
+      expect(areEquivalent('yarn biome check .', 'biome check .')).toBe(true);
+      expect(areEquivalent('bun biome check .', 'biome check .')).toBe(true);
+    });
+
+    test('detects equivalent subcommands behind a runner prefix', () => {
+      expect(areEquivalent('npx biome check .', 'biome lint .')).toBe(true);
+    });
   });
 
   describe('EQUIVALENT_SUBCOMMANDS rule', () => {

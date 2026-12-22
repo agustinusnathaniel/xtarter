@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { biomeTask, createBiomeTask } from '@tasks/lint/biome.js';
-import { oxfmtTask, oxlintTask } from '@tasks/lint/oxlint.js';
+import { createBiomeTask } from '@tasks/lint/biome.js';
+import { createOxfmtTask, createOxlintTask } from '@tasks/lint/oxlint.js';
 import {
   fixtureDir,
   fixtureProfile,
@@ -9,6 +9,10 @@ import {
 } from '@test/helpers/project.js';
 import { depsOf, diffsOf, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
+
+const biomeTask = createBiomeTask();
+const oxfmtTask = createOxfmtTask();
+const oxlintTask = createOxlintTask();
 
 describe('biomeTask', () => {
   test('is applicable to project with biome dep', async () => {

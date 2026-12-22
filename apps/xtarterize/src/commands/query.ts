@@ -10,7 +10,7 @@ import { openSession } from '@/session.js';
 import { formatQueryResult } from '@/ui/json-formatter.js';
 import { displayQueryResults } from '@/ui/query-display.js';
 import { reportCommandFailure } from '@/ui/reporter.js';
-import { cwdArg, jsonArg } from '@/utils/args.js';
+import { cwdArg, formatArg, jsonArg } from '@/utils/args.js';
 
 interface QueryLimits {
   limit: number;
@@ -68,6 +68,7 @@ function resolveMatchedStatuses(
 export const queryCommand = cliCommand({
   args: {
     cwd: cwdArg,
+    format: formatArg,
     json: jsonArg,
     limit: {
       description: 'Maximum number of results (default: 20)',
@@ -76,7 +77,7 @@ export const queryCommand = cliCommand({
     query: {
       description:
         'Natural language query (e.g. "strict typescript", "ci with linting")',
-      required: true,
+      required: false,
       type: 'positional',
     },
     threshold: {
@@ -88,12 +89,24 @@ export const queryCommand = cliCommand({
   name: 'query',
   program: async (args) => {
     const session = await runCliProgram(openSession(args), {
-      jsonMode: args.json === true,
+      jsonMode: args.json === true || args.format === 'json',
     });
     if (!session) {
       return;
     }
     const ctx = session.runtime;
+
+    const queryArg = args.query;
+    if (!queryArg) {
+      reportCommandFailure(
+        ctx.format === 'json',
+        { error: 'Query required' },
+        () => {
+          console.error('Query required. Usage: xtarterize query <QUERY>');
+        }
+      );
+      return;
+    }
 
     const validated = resolveQueryLimits(args);
     if ('error' in validated) {
@@ -108,7 +121,7 @@ export const queryCommand = cliCommand({
     }
     const limits = validated.limits;
 
-    const queryStr = String(args.query);
+    const queryStr = String(queryArg);
     const results = scoreTasks(session.allTasks, queryStr, {
       maxResults: limits.limit,
       minScore: limits.threshold,

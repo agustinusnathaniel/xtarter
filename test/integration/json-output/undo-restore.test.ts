@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { captureJson } from '@test/helpers/console.js';
@@ -10,6 +11,8 @@ import { restoreCommand } from '@xtarterize/app/commands/restore.js';
 import { undoCommand } from '@xtarterize/app/commands/undo.js';
 import { backupFile, listBackups, writeRunManifest } from '@xtarterize/core';
 import { describe, expect } from 'vite-plus/test';
+
+const CLI = path.resolve('apps/xtarterize/dist/index.mjs');
 
 const MINIMAL_FILES: ProjectFileMap = {
   'package.json': {
@@ -201,6 +204,65 @@ describe('undo and restore json output', () => {
   });
 });
 
+describe('undo and restore json output', () => {
+  test('undo and restore keep the file when the backup index is unreadable', async () => {
+    await withProject(MINIMAL_FILES, async ({ cwd }) => {
+      const config = path.join(cwd, 'vite.config.ts');
+      try {
+        await fs.writeFile(config, 'export default {}\n');
+        await backupFile(cwd, 'vite.config.ts');
+        await writeRunManifest(cwd, ['vite.config.ts']);
+        await fs.writeFile(
+          path.join(cwd, '.xtarterize', 'backups', '.index.json'),
+          '{broken'
+        );
+
+        const args = { cwd, filepath: 'vite.config.ts', json: true };
+        for (const command of [undoCommand, restoreCommand]) {
+          process.exitCode = 0;
+          const output = (await captureJson(async () => {
+            await command.run?.({ args } as never);
+          })) as { errors: Array<string>; ok: boolean };
+
+          expect(output.ok).toBe(false);
+          expect(output.errors.join()).toContain('.index.json');
+          expect(process.exitCode).toBe(1);
+          expect(await fs.readFile(config, 'utf-8')).toBe(
+            'export default {}\n'
+          );
+        }
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+});
+
+describe('restore in a terminal', () => {
+  // Spawned because the failure was a spinner that kept the process alive.
+  test('exits 1 when the backup index is unreadable', async () => {
+    await withProject(
+      { ...MINIMAL_FILES, '.xtarterize/backups/.index.json': '{broken' },
+      ({ cwd }) => {
+        const { CI: _ci, ...env } = process.env;
+        const result = spawnSync(
+          process.execPath,
+          [CLI, 'restore', 'package.json', '--cwd', cwd],
+          {
+            encoding: 'utf8',
+            // The logger is silent under NODE_ENV=test.
+            env: { ...env, NODE_ENV: 'production' },
+            timeout: 10_000,
+          }
+        );
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('.index.json');
+      }
+    );
+  }, 20_000);
+});
+
 describe('json flag declarations', () => {
   // These commands honor --json through the shared runtime context and
   // the docs advertise it, so the flag must be declared in their args definition
@@ -209,5 +271,57 @@ describe('json flag declarations', () => {
     for (const command of [checkCommand, listCommand, queryCommand]) {
       expect(command.args?.json).toMatchObject({ type: 'boolean' });
     }
+  });
+});
+
+describe('restore missing filepath json output', () => {
+  test('restore filepath is optional so JSON mode reaches the machine-readable envelope', () => {
+    // Catches the stdout-contract hole: a required positional makes citty
+    // print 17 lines of help to stdout in JSON mode (`restore --format json`
+    // without a path), so `JSON.parse(stdout)` crashes. Marking the arg
+    // optional lets `validateRestoreArgs` emit the sealed
+    // `{ error, errors, ok:false }` envelope instead, matching `add taskId`.
+    expect(restoreCommand.args?.filepath).toMatchObject({
+      required: false,
+      type: 'positional',
+    });
+  });
+
+  test('restore without filepath in JSON mode emits a machine-readable error', async () => {
+    await withProject(MINIMAL_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await restoreCommand.run?.({
+            args: { cwd, json: true },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/File path required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
+  });
+
+  test('restore without filepath with --format json emits a machine-readable error', async () => {
+    await withProject(MINIMAL_FILES, async ({ cwd }) => {
+      try {
+        const output = (await captureJson(async () => {
+          await restoreCommand.run?.({
+            args: { cwd, format: 'json' },
+          } as never);
+        })) as { error: string; errors: Array<string>; ok: boolean };
+
+        expect(output.ok).toBe(false);
+        expect(output.error).toMatch(/File path required/u);
+        expect(output.errors).toEqual([output.error]);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = 0;
+      }
+    });
   });
 });

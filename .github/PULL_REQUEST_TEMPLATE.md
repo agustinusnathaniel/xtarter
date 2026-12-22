@@ -16,16 +16,13 @@
 
 ## Testing
 
-- [ ] `pnpm typecheck` passes
-- [ ] `pnpm build` passes
-- [ ] `pnpm test` passes
-- [ ] `pnpm ultracite:check` passes
+- [ ] `pnpm check` passes
 - [ ] Relevant tests were run; tests were added or updated when the behavior and regression risk justified it
 
 ## Checklist
 
-- [ ] Changes are idempotent (running twice produces same result)
-- [ ] New tasks follow the `Task` interface
+- [ ] Task changes are idempotent (running twice produces the same result)
+- [ ] New tasks follow the `Task` interface (task changes only)
 - [ ] Templates are accurate and production-grade
 - [ ] ADR written or superseded if a reader of the code alone would undo a decision here (see `docs/ADRs/README.md`)
 

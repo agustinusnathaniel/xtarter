@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { TargetPolicyInput } from '@tasks/factory/define-task.js';
 import { defineTask } from '@tasks/factory/define-task.js';
 import { withProject } from '@test/helpers/project.js';
@@ -18,6 +19,7 @@ const metadata = {
   group: 'Test',
   id: 'test/define-task',
   label: 'Define task test',
+  scope: 'both' as const,
 };
 
 describe('defineTask status projection', () => {
@@ -487,6 +489,23 @@ describe('task registry validation', () => {
         continue;
       }
       expect(task.searchMeta?.configTargets.length, task.id).toBeGreaterThan(0);
+    }
+  });
+
+  test('every id prefix names a folder of task files', async () => {
+    // `gitignore/tsbuildinfo` lives in `ts/`; its id prefix is public.
+    const exceptions = new Set(['gitignore/tsbuildinfo']);
+    const srcDir = fileURLToPath(
+      new URL('../../packages/tasks/src', import.meta.url)
+    );
+
+    for (const task of getAllTasks()) {
+      if (exceptions.has(task.id)) {
+        continue;
+      }
+      const prefix = task.id.split('/')[0];
+      const stat = await fs.stat(path.join(srcDir, prefix ?? ''));
+      expect(stat.isDirectory(), task.id).toBe(true);
     }
   });
 });
