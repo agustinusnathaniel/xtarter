@@ -16,6 +16,7 @@ const scriptsTask = defineTask({
   group: 'Test',
   id: 'test/package-json',
   label: 'package.json owner test',
+  scope: 'both',
   targets: [
     {
       change: () => ({ scripts: { test: 'vitest run' } }),
