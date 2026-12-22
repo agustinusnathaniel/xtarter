@@ -14,7 +14,7 @@ Every command accepts `--cwd` and `--json`; every command except `query` accepts
 | `--json`       | Output machine-readable JSON (implies `--quiet`)      |
 | `--quiet`      | Suppress interactive prompts and verbose output       |
 
-`--json` and CI runs imply `--quiet`. `init`, `sync`, `diff`, `add`, `restore`, and `undo` also accept `--format <terminal|json>`; `init`, `sync`, and `add` accept `--timing` for per-task timing output.
+`--json` and CI runs imply `--quiet`. A prompt that gets no answer (input ends) changes nothing and exits 1. `init`, `sync`, `diff`, `add`, `restore`, and `undo` also accept `--format <terminal|json>`; `init`, `sync`, and `add` accept `--timing` for per-task timing output.
 
 ---
 

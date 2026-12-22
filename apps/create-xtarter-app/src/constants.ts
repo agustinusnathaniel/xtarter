@@ -17,6 +17,10 @@ ${pc.cyan(`║${' '.repeat(BOX)}║`)}
 ${pc.cyan(`╚${'═'.repeat(BOX)}╝`)}
 `;
 
+/** How to scaffold without prompts, for when nobody can answer them. */
+export const NO_ANSWER_HINT =
+  'To run without questions, pass a project name and --yes.';
+
 export const DEFAULT_TEMPLATE = 'next-chakra';
 
 export const VERSION: string = version;

@@ -6,6 +6,7 @@ import {
   multiselect,
   select,
 } from '@clack/prompts';
+import { askOrFail } from '@xtarterize/core';
 import { Context, Data, Effect, Layer } from 'effect';
 
 export interface ConfirmPromptOptions {
@@ -31,7 +32,7 @@ export interface TaskGroupSelectionOptions {
   required: boolean;
 }
 
-/** Raised when a clack prompt rejects. Cancellation resolves to `null`. */
+/** Raised when a prompt fails or gets no answer. Cancelling gives `null`. */
 export class PromptError extends Data.TaggedError('PromptError')<{
   readonly cause: unknown;
   readonly message: string;
@@ -63,13 +64,16 @@ function asPromptError(cause: unknown): PromptError {
   });
 }
 
+const NO_ANSWER_HINT =
+  'To run without questions, pass --yes to init, sync, or restore, --quiet to undo or add <task-id>, or --all to add.';
+
 function toEffect<T>(
-  prompt: () => Promise<T>
+  prompt: (signal: AbortSignal) => Promise<T>
 ): Effect.Effect<Exclude<T, symbol> | null, PromptError> {
   return Effect.tryPromise({
     catch: asPromptError,
     try: async () => {
-      const result = await prompt();
+      const result = await askOrFail(NO_ANSWER_HINT, prompt);
       return isCancel(result) ? null : (result as Exclude<T, symbol>);
     },
   });
@@ -77,12 +81,14 @@ function toEffect<T>(
 
 function clackPrompter(): PrompterShape {
   return {
-    confirm: ({ message }) => toEffect(() => confirm({ message })),
-    groupMultiselect: (options) => toEffect(() => groupMultiselect(options)),
+    confirm: ({ message }) =>
+      toEffect((signal) => confirm({ message, signal })),
+    groupMultiselect: (options) =>
+      toEffect((signal) => groupMultiselect({ ...options, signal })),
     multiselect: <Value>(options: MultiSelectPromptOptions<Value>) =>
-      toEffect(() => multiselect<Value>(options)),
+      toEffect((signal) => multiselect<Value>({ ...options, signal })),
     select: <Value>(options: SelectPromptOptions<Value>) =>
-      toEffect(() => select<Value>(options)),
+      toEffect((signal) => select<Value>({ ...options, signal })),
   };
 }
 

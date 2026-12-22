@@ -81,7 +81,11 @@ const previewCommand = defineCommand({
     name: 'preview',
   },
   async run({ args }) {
-    await previewTemplate(args.template as string | undefined);
+    try {
+      await previewTemplate(args.template as string | undefined);
+    } catch (error) {
+      exitWithError(error, false);
+    }
   },
 });
 
@@ -234,7 +238,7 @@ ${pc.bold('Docs:')} ${pc.underline(`https://github.com/${result.template.repo}`)
 `);
 }
 
-function handleScaffoldError(error: unknown, json: boolean) {
+function exitWithError(error: unknown, json: boolean) {
   const message = error instanceof Error ? error.message : 'Unknown error';
   if (json) {
     process.stderr.write(
@@ -303,7 +307,7 @@ const mainCommand = defineCommand({
       reportScaffoldSettings(details, quiet);
       await scaffoldAndInstall({ args, details, json, quiet });
     } catch (error) {
-      handleScaffoldError(error, json);
+      exitWithError(error, json);
     }
   },
   // citty 0.2 rejects any unmatched first positional as an unknown command,

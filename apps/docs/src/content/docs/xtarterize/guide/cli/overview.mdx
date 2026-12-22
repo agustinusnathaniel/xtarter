@@ -19,6 +19,8 @@ Flags follow the command name: `xtarterize check --json` works, `xtarterize --js
 | `--help` | all | Show help for a command |
 | `--version` | entry | Show the version number |
 
+If input ends before a question is answered, as in a Docker build or cron job, the command changes nothing and exits `1`. To run without questions, pass `--yes` to `init`, `sync`, or `restore`, `--quiet` to `undo` or `add <task-id>`, or `--all` to `add`.
+
 ## Commands
 
 | Command | Description |
