@@ -1,5 +1,5 @@
 import { text } from '@clack/prompts';
-import { abortIfCancelled, pc } from '@xtarterize/core/plain';
+import { abortIfCancelled, askOrFail, pc } from '@xtarterize/core/plain';
 
 import type { TemplateConfig } from '@/templates/registry';
 import { getTemplateById, TEMPLATES } from '@/templates/registry';
@@ -51,19 +51,24 @@ export async function previewTemplate(templateId?: string): Promise<void> {
     return;
   }
 
-  const result = await text({
-    message: 'Which template would you like to preview?',
-    placeholder: 'vite-tailwind',
-    validate: (value) => {
-      if (!value || value.trim().length === 0) {
-        return 'Template ID is required';
-      }
-      const template = getTemplateById(value);
-      if (!template) {
-        return `Unknown template "${value}". Valid: ${TEMPLATES.map((t) => t.id).join(', ')}`;
-      }
-    },
-  });
+  const result = await askOrFail(
+    'Pass a template ID after `preview`.',
+    (signal) =>
+      text({
+        signal,
+        message: 'Which template would you like to preview?',
+        placeholder: 'vite-tailwind',
+        validate: (value) => {
+          if (!value || value.trim().length === 0) {
+            return 'Template ID is required';
+          }
+          const template = getTemplateById(value);
+          if (!template) {
+            return `Unknown template "${value}". Valid: ${TEMPLATES.map((t) => t.id).join(', ')}`;
+          }
+        },
+      })
+  );
 
   abortIfCancelled(result);
 

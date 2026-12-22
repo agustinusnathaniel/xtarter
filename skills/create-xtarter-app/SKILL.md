@@ -68,7 +68,7 @@ npx create-xtarter-app@latest [project-name] [options]
 `--yes` skips selection prompts, but it does not provide a project name. Pass
 `[project-name]` for a fully non-interactive run.
 
-Interactive mode prompts for: project name, template, package manager, clean CI/CD, git init.
+Interactive mode prompts for: project name, template, package manager, clean CI/CD, git init. If input ends before an answer, it creates nothing and exits 1.
 
 ## Available templates
 

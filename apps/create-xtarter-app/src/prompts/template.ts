@@ -1,6 +1,7 @@
 import { select } from '@clack/prompts';
-import { abortIfCancelled } from '@xtarterize/core/plain';
+import { abortIfCancelled, askOrFail } from '@xtarterize/core/plain';
 
+import { NO_ANSWER_HINT } from '@/constants';
 import type { TemplateConfig } from '@/templates/registry';
 import { getTemplateById, getTemplateChoices } from '@/templates/registry';
 
@@ -20,10 +21,13 @@ export async function promptTemplate(
     return template;
   }
 
-  const result = await select({
-    message: 'Which template would you like to use?',
-    options: getTemplateChoices(),
-  });
+  const result = await askOrFail(NO_ANSWER_HINT, (signal) =>
+    select({
+      signal,
+      message: 'Which template would you like to use?',
+      options: getTemplateChoices(),
+    })
+  );
 
   abortIfCancelled(result);
 

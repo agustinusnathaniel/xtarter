@@ -1,6 +1,7 @@
 import { select } from '@clack/prompts';
-import { abortIfCancelled } from '@xtarterize/core/plain';
+import { abortIfCancelled, askOrFail } from '@xtarterize/core/plain';
 
+import { NO_ANSWER_HINT } from '@/constants';
 import type { PackageManager } from '@/types';
 import { PACKAGE_MANAGERS } from '@/types';
 
@@ -31,11 +32,14 @@ export async function promptPackageManager(
     return selectedPm;
   }
 
-  const result = await select({
-    initialValue: 'pnpm',
-    message: 'Which package manager would you like to use?',
-    options: packageManagerOptions,
-  });
+  const result = await askOrFail(NO_ANSWER_HINT, (signal) =>
+    select({
+      signal,
+      initialValue: 'pnpm',
+      message: 'Which package manager would you like to use?',
+      options: packageManagerOptions,
+    })
+  );
 
   abortIfCancelled(result);
 
