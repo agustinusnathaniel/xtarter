@@ -38,6 +38,8 @@ The package also exports a programmatic API for scripts, described in the [packa
 
 The project name has no default. Provide `[project-name]` with `--yes` for a fully non-interactive run.
 
+`--json` never asks questions. Without `--yes`, it needs `[project-name]`, `--template`, `--pm`, and `--clean` or `--no-clean`, and initializes Git unless you pass `--no-git`.
+
 ## Subcommands
 
 | Command | Description |
@@ -60,6 +62,7 @@ The project name has no default. Provide `[project-name]` with `--yes` for a ful
 
 - Invalid template ID or package manager: prints the valid values and exits.
 - Invalid invocation: unknown options and commands exit `1` before anything runs, with a suggested correction when one is close.
+- Missing options with `--json`: names what is missing and exits `1` before anything is created.
 - Existing target directory: cancels unless `--force` is used. Explicit inputs are validated before the directory is created, modified, or deleted.
 - Download failure: network errors are retried, up to 3 attempts in total; other errors exit immediately.
 - Install failure: removes the target directory when the CLI created it, then exits.

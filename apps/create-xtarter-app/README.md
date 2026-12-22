@@ -40,7 +40,7 @@ npx create-xtarter-app@latest [project-name] [options]
 | `--ref <ref>`            |       | Download a branch, tag, or commit                           |
 | `--yes`                  | `-y`  | Skip selection prompts and use defaults                     |
 | `--quiet`                |       | Suppress progress and decorative output                     |
-| `--json`                 |       | Print the result as JSON                                    |
+| `--json`                 |       | Print the result as JSON; never prompts                     |
 | `--color` / `--no-color` |       | Colorized output is on by default; `--no-color` disables it |
 
 The project name has no default. Pass one when using `--yes` for a fully
