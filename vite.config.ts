@@ -57,6 +57,17 @@ export default defineConfig({
           name: 'isolated',
         },
       },
+      {
+        extends: true,
+        test: {
+          // Real installs of the packed CLIs, over the network: `pnpm test:e2e`.
+          globalSetup: ['test/e2e/global-setup.ts'],
+          hookTimeout: 180_000,
+          include: ['test/e2e/**/*.test.ts'],
+          name: 'e2e',
+          testTimeout: 180_000,
+        },
+      },
     ],
     testTimeout: 15_000,
   },

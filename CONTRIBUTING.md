@@ -16,6 +16,11 @@ repository rule checks in `scripts/verify-repo.mts` (package boundaries, the
 pnpm catalog, ADR format, append-only changelogs, docs command fences). The
 pre-push hook runs it too.
 
+`pnpm test:e2e` is separate because it needs the network: it packs both CLIs,
+installs them outside the repository, and runs them on newly created projects.
+Run it when you change what a command writes, installs, prints, or asks. CI runs
+it on every pull request.
+
 ## Project Structure
 
 ```
@@ -36,7 +41,7 @@ test/                        # Shared test fixtures and test suites
 2. Create the task file in its category folder under `packages/tasks/src/`
 3. Import it into `packages/tasks/src/index.ts` and register it in `taskRegistry`
 4. Add the task to the skill reference (`skills/xtarterize/references/tasks.md`) and to the docs task tables (`apps/docs/src/content/docs/xtarterize/guide/tasks/overview.mdx`). The published-skill test fails and names any missing or stale task ID.
-5. Add or update tests only when they provide meaningful regression protection. Extend the nearest existing suite when possible.
+5. Add or update tests only when they provide meaningful regression protection. Extend the nearest existing suite when possible: `test/e2e/` for what a user sees after running a command, and the unit suites for logic with many cases, such as merging, detection, and ranking.
 
 A task spec declares metadata, applicability, targets (the files it contributes), actions (effects with no file diff), and dependencies. It resolves once, so status, diffs, apply, and deps cannot disagree. Tasks never write files themselves: the factory does, and a lint rule rejects direct writes from task code.
 
