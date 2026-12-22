@@ -3,8 +3,10 @@ import {
   access,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -24,7 +26,12 @@ import {
   scaffoldProject,
 } from '@/scaffold';
 import { TEMPLATES } from '@/templates/registry';
+import { downloadTemplateFiles } from '@/utils/download';
 import { installDependencies } from '@/utils/install';
+
+vi.mock('@/utils/download', () => ({
+  downloadTemplateFiles: vi.fn(),
+}));
 
 vi.mock('@/utils/install', () => ({
   installDependencies: vi.fn(),
@@ -37,6 +44,7 @@ beforeEach(() => {
   vi.stubEnv('GIT_COMMITTER_NAME', 'Test User');
   vi.stubEnv('GIT_COMMITTER_EMAIL', 'test@test.com');
   vi.mocked(installDependencies).mockReset().mockResolvedValue(undefined);
+  vi.mocked(downloadTemplateFiles).mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -100,11 +108,13 @@ describe('prepareProjectDir', () => {
     await rm(dir, { force: true, recursive: true });
   });
 
-  test('should remove non-empty directory with force', async () => {
+  test('should leave non-empty directory untouched with force', async () => {
     const dir = await tempDir();
     await writeFixture(dir);
     await prepareProjectDir('test', dir, true);
-    expect(existsSync(dir)).toBe(false);
+    expect(existsSync(dir)).toBe(true);
+    const content = await readFile(join(dir, 'package.json'), 'utf-8');
+    expect(content).toContain('template');
     await rm(dir, { force: true, recursive: true });
   });
 });
@@ -298,4 +308,141 @@ describe('scaffoldProject', () => {
     expect(result.packageManager).toBe('pnpm');
     await rm(dir, { force: true, recursive: true });
   }, 30_000);
+});
+
+async function writeTemplateFiles(dir: string): Promise<void> {
+  await writeFixture(dir);
+  await writeFile(join(dir, 'template.txt'), 'template');
+}
+
+function downloadOptions(projectPath: string, force?: boolean) {
+  return {
+    cleanCI: false,
+    force,
+    initGit: false,
+    packageManager: 'pnpm' as const,
+    projectName: 'project',
+    projectPath,
+    template: TEMPLATES[0],
+  };
+}
+
+describe('scaffoldProject download staging', () => {
+  test('should keep every file when a download with force fails', async () => {
+    const parent = await tempDir();
+    const dir = join(parent, 'project');
+    try {
+      await mkdir(join(dir, '.git'), { recursive: true });
+      await writeFile(join(dir, 'keep-me.txt'), 'keep');
+      await writeFile(join(dir, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+      vi.mocked(downloadTemplateFiles).mockRejectedValue(
+        new Error('404 Not Found')
+      );
+      await prepareProjectDir('project', dir, true);
+      await expect(scaffoldProject(downloadOptions(dir, true))).rejects.toThrow(
+        '404 Not Found'
+      );
+      expect((await readdir(dir)).sort()).toEqual(['.git', 'keep-me.txt']);
+      expect(await readFile(join(dir, 'keep-me.txt'), 'utf-8')).toBe('keep');
+      expect(await readFile(join(dir, '.git', 'HEAD'), 'utf-8')).toContain(
+        'refs/heads/main'
+      );
+      expect(await readdir(parent)).toEqual(['project']);
+    } finally {
+      await rm(parent, { force: true, recursive: true });
+    }
+  });
+
+  test('should replace files after a successful download with force', async () => {
+    const parent = await tempDir();
+    const dir = join(parent, 'project');
+    try {
+      await mkdir(join(dir, '.git'), { recursive: true });
+      await writeFile(join(dir, 'keep-me.txt'), 'keep');
+      await writeFile(join(dir, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+      const before = await stat(dir);
+      vi.mocked(downloadTemplateFiles).mockImplementation(
+        async ({ targetPath }) => {
+          await writeTemplateFiles(targetPath);
+        }
+      );
+      await prepareProjectDir('project', dir, true);
+      await scaffoldProject(downloadOptions(dir, true));
+      expect((await readdir(dir)).sort()).toEqual([
+        'package.json',
+        'template.txt',
+      ]);
+      expect(await readFile(join(dir, 'template.txt'), 'utf-8')).toBe(
+        'template'
+      );
+      const pkg = JSON.parse(
+        await readFile(join(dir, 'package.json'), 'utf-8')
+      );
+      expect(pkg.name).toBe('project');
+      expect((await stat(dir)).ino).toBe(before.ino);
+      expect(await readdir(parent)).toEqual(['project']);
+    } finally {
+      await rm(parent, { force: true, recursive: true });
+    }
+  });
+});
+
+describe('scaffoldProject download staging failures', () => {
+  test('should not delete a pre-existing dir when a later step fails', async () => {
+    const parent = await tempDir();
+    const dir = join(parent, 'project');
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'keep-me.txt'), 'keep');
+      vi.mocked(downloadTemplateFiles).mockImplementation(
+        async ({ targetPath }) => {
+          await writeTemplateFiles(targetPath);
+        }
+      );
+      vi.mocked(installDependencies).mockRejectedValueOnce(
+        new Error('install failed')
+      );
+      await prepareProjectDir('project', dir, true);
+      await expect(scaffoldProject(downloadOptions(dir, true))).rejects.toThrow(
+        'install failed'
+      );
+      expect(existsSync(dir)).toBe(true);
+      expect(existsSync(join(dir, 'template.txt'))).toBe(true);
+      expect(await readdir(parent)).toEqual(['project']);
+    } finally {
+      await rm(parent, { force: true, recursive: true });
+    }
+  });
+
+  test('should leave no target or staging when a new dir download fails', async () => {
+    const parent = await tempDir();
+    const dir = join(parent, 'project');
+    try {
+      vi.mocked(downloadTemplateFiles).mockRejectedValue(
+        new Error('404 Not Found')
+      );
+      await prepareProjectDir('project', dir, true);
+      await expect(scaffoldProject(downloadOptions(dir, true))).rejects.toThrow(
+        '404 Not Found'
+      );
+      expect(existsSync(dir)).toBe(false);
+      expect(await readdir(parent)).toEqual([]);
+    } finally {
+      await rm(parent, { force: true, recursive: true });
+    }
+  });
+
+  test('should refuse a non-empty dir without force before downloading', async () => {
+    const dir = await tempDir();
+    try {
+      await writeFile(join(dir, 'keep-me.txt'), 'keep');
+      await expect(
+        scaffoldProject(downloadOptions(dir, false))
+      ).rejects.toThrow('already exists');
+      expect(downloadTemplateFiles).not.toHaveBeenCalled();
+      expect(await readFile(join(dir, 'keep-me.txt'), 'utf-8')).toBe('keep');
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
 });
