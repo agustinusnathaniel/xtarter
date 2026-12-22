@@ -165,14 +165,32 @@ function checkPlainEntryIsEffectFree(): void {
 
 const ADR_NAME = /^\d{3}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/u;
 const ADR_MAX_WORDS = 550;
+const ADR_INDEX = 'docs/ADRs/README.md';
+const ADR_CITATION = /ADR[-\s](?<number>\d{3})(?!\d)/gu;
+const ADR_LINK = /\]\((?<target>[^)\s]+)\)/gu;
+
+interface AdrRecord {
+  number: string;
+  path: string;
+  relative: string;
+}
+
+function listAdrRecords(): Array<AdrRecord> {
+  return listFiles('docs/ADRs')
+    .filter((path) => !path.endsWith('README.md'))
+    .map((path) => ({
+      number: (path.split('/').at(-1) ?? path).slice(0, 3),
+      path,
+      relative: path.slice('docs/ADRs/'.length),
+    }));
+}
 // A path into this repository. Tool config names the decision is about, such as
 // `oxlint.config.ts`, and extension conventions, such as `.spec.ts`, are fine.
 const REPO_PATH = /`[^`\s]*\b(?:packages|apps|src|test|scripts)\/[^`]*`/u;
 
-function checkAdrs(): void {
-  for (const path of listFiles('docs/ADRs').filter(
-    (p) => !p.endsWith('README.md')
-  )) {
+function checkAdrs(records: Array<AdrRecord>): void {
+  for (const record of records) {
+    const path = record.path;
     const name = path.split('/').at(-1) ?? path;
     const text = readFileSync(path, 'utf8');
     if (!ADR_NAME.test(name)) {
@@ -197,6 +215,71 @@ function checkAdrs(): void {
     }
     if (!/status/iu.test(text.split('\n').slice(0, 12).join('\n'))) {
       fail('adr', `${path}: state a Status near the top`);
+    }
+  }
+}
+
+// Every record must be listed in the index in docs/ADRs/README.md, and every
+// file the index links to must exist. Records in subdirectories count, so the
+// index is the full map of where decisions live.
+function checkAdrIndex(records: Array<AdrRecord>): void {
+  const listed = new Set(
+    [...readFileSync(ADR_INDEX, 'utf8').matchAll(ADR_LINK)]
+      .map((match) => match.groups?.target?.split('#')[0].replace(/^\.\//u, ''))
+      .filter(
+        (target): target is string =>
+          target !== undefined &&
+          target !== '' &&
+          !target.startsWith('http://') &&
+          !target.startsWith('https://')
+      )
+  );
+  for (const record of records) {
+    if (!listed.has(record.relative)) {
+      fail(
+        'adr',
+        `${record.path}: not listed in ${ADR_INDEX}; add one line with its number, title, and link`
+      );
+    }
+  }
+  for (const target of listed) {
+    if (!existsSync(join('docs/ADRs', target))) {
+      fail(
+        'adr',
+        `${ADR_INDEX}: links ${target}, which does not exist; add the record or remove the line`
+      );
+    }
+  }
+}
+
+// ADR numbers cited in source must have a record in some area. Numbers repeat
+// across areas, so a citation passes when any area has it. Changelogs and the
+// records themselves are not checked, as they may cite retired numbers.
+function checkAdrCitations(records: Array<AdrRecord>): void {
+  const known = new Set(records.map((record) => record.number));
+  const roots = ['apps', 'packages'].flatMap((root) =>
+    readdirSync(root).map((name) => join(root, name, 'src'))
+  );
+  const files = [
+    ...roots.flatMap(listFiles),
+    ...listFiles('scripts'),
+    'biome.json',
+  ].filter((path) => existsSync(path));
+  const reported = new Set<string>();
+  for (const path of files) {
+    for (const match of readFileSync(path, 'utf8').matchAll(ADR_CITATION)) {
+      const number = match.groups?.number;
+      if (!number || known.has(number)) {
+        continue;
+      }
+      const key = `${path} ADR-${number}`;
+      if (!reported.has(key)) {
+        reported.add(key);
+        fail(
+          'adr',
+          `${path}: cites ADR-${number} but no record has that number; add a record under docs/ADRs/ or correct the number`
+        );
+      }
     }
   }
 }
@@ -315,7 +398,10 @@ const manifests = readManifests();
 checkWorkspaceBoundaries(manifests);
 checkCatalog(manifests);
 checkPlainEntryIsEffectFree();
-checkAdrs();
+const adrRecords = listAdrRecords();
+checkAdrs(adrRecords);
+checkAdrIndex(adrRecords);
+checkAdrCitations(adrRecords);
 checkChangelogsAppendOnly();
 checkChangesetPresent();
 checkDocsCommandFences();
