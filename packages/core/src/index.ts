@@ -20,6 +20,7 @@ export {
   listBackups,
   readRunManifest,
   restoreBackup,
+  toBackupError,
   writeRunManifest,
 } from '@/backup.js';
 export {

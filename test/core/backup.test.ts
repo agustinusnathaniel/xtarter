@@ -32,6 +32,29 @@ describe('backup', () => {
     });
   });
 
+  test.each([
+    ['is not JSON', '{broken'],
+    ['is not an object', '[]'],
+    [
+      'has a damaged entry for the file',
+      '{"foo.txt":[{"backupPath":"a","filepath":"foo.txt","timestamp":"1"},{"timestamp":2}]}',
+    ],
+  ])('listBackups rejects when the index %s', async (_label, index) => {
+    await withTempDir('xtarterize-bad-index-', async (tmpDir) => {
+      const backupDir = path.join(tmpDir, '.xtarterize', 'backups');
+      await fs.mkdir(backupDir, { recursive: true });
+      await fs.writeFile(path.join(backupDir, '.index.json'), index, 'utf-8');
+
+      await expect(listBackups(tmpDir, 'foo.txt')).rejects.toThrow(BackupError);
+    });
+  });
+
+  test('listBackups is empty when no index exists', async () => {
+    await withTempDir('xtarterize-no-index-', async (tmpDir) => {
+      await expect(listBackups(tmpDir, 'foo.txt')).resolves.toEqual([]);
+    });
+  });
+
   test('backupFile handles non-existent source file gracefully', async () => {
     await withTempDir('xtarterize-nonexistent-', async (tmpDir) => {
       await expect(

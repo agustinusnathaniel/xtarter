@@ -6,6 +6,7 @@ import {
   logInfo,
   logSuccess,
   restoreBackup,
+  toBackupError,
 } from '@xtarterize/core';
 import { Effect } from 'effect';
 
@@ -42,8 +43,7 @@ async function loadAndValidateBackups(options: {
   const { cwd, filepath, jsonMode, quiet } = options;
   const s = createSpinner(quiet);
   s.start('Loading backups...');
-  const backups = await listBackups(cwd, filepath);
-  s.stop('Backups loaded');
+  const backups = await listBackups(cwd, filepath).finally(() => s.stop());
   if (backups.length > 0) {
     return backups;
   }
@@ -118,14 +118,16 @@ export function restoreProgram(
     if (!validateRestoreArgs(filepath, jsonMode)) {
       return;
     }
-    const backups = yield* Effect.promise(() =>
-      loadAndValidateBackups({
-        cwd,
-        filepath: filepath as string,
-        jsonMode,
-        quiet,
-      })
-    );
+    const backups = yield* Effect.tryPromise({
+      catch: (cause) => toBackupError(cause, filepath as string),
+      try: () =>
+        loadAndValidateBackups({
+          cwd,
+          filepath: filepath as string,
+          jsonMode,
+          quiet,
+        }),
+    });
     if (!backups) {
       return;
     }

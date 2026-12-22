@@ -89,27 +89,49 @@ export async function backupFile(cwd: string, filepath: string): Promise<void> {
   }
 }
 
-export function listBackups(
+/**
+ * List the backups of a file, newest first. Empty means the file was never
+ * backed up, which `undo` takes as "the run created it" and deletes the file.
+ * An index that cannot answer therefore rejects.
+ */
+export async function listBackups(
   cwd: string,
   filepath: string
 ): Promise<Array<Backup>> {
   const indexPath = resolvePath(cwd, BACKUP_DIR, '.index.json');
-  return readJsonOrNull<Record<string, unknown>>(indexPath).then((index) => {
-    const entries = index?.[filepath];
-    if (!(entries && Array.isArray(entries))) {
-      return [] as Array<Backup>;
-    }
-    return (entries as Array<unknown>)
-      .filter(
-        (entry): entry is Backup =>
-          typeof entry === 'object' &&
-          entry !== null &&
-          typeof (entry as Backup).filepath === 'string' &&
-          typeof (entry as Backup).backupPath === 'string' &&
-          typeof (entry as Backup).timestamp === 'string'
-      )
-      .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-  });
+  if (!(await fileExists(indexPath))) {
+    return [];
+  }
+  const index = await readJsonOrNull<Record<string, unknown>>(indexPath);
+  if (index === null || typeof index !== 'object' || Array.isArray(index)) {
+    throw unreadableIndex(indexPath);
+  }
+  const entries = index[filepath];
+  if (entries === undefined) {
+    return [];
+  }
+  // One damaged entry is enough to refuse: it may be the newest backup.
+  if (
+    !(Array.isArray(entries) && entries.length > 0 && entries.every(isBackup))
+  ) {
+    throw unreadableIndex(indexPath);
+  }
+  return entries.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+}
+
+function isBackup(entry: unknown): entry is Backup {
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    typeof (entry as Backup).filepath === 'string' &&
+    typeof (entry as Backup).backupPath === 'string' &&
+    typeof (entry as Backup).timestamp === 'string'
+  );
+}
+
+function unreadableIndex(path: string): BackupError {
+  const message = `Backup index is unreadable: ${path}. Copy the file back from the same directory by hand.`;
+  return new BackupError({ cause: new Error(message), message, path });
 }
 
 export async function restoreBackup(
