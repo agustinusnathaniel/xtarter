@@ -167,7 +167,8 @@ const ADR_NAME = /^\d{3}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/u;
 const ADR_MAX_WORDS = 550;
 const ADR_INDEX = 'docs/ADRs/README.md';
 const ADR_CITATION = /ADR[-\s](?<number>\d{3})(?!\d)/gu;
-const ADR_LINK = /\]\((?<target>[^)\s]+)\)/gu;
+const ADR_CITING_FILE = /\.(?:[cm]?[jt]sx?|astro|grit|json)$/u;
+const ADR_LINK = /\]\((?<target>[^)\s]+)(?:\s[^)]*)?\)/gu;
 
 interface AdrRecord {
   number: string;
@@ -252,7 +253,7 @@ function checkAdrIndex(records: Array<AdrRecord>): void {
   }
 }
 
-// ADR numbers cited in source must have a record in some area. Numbers repeat
+// ADR numbers cited in code must have a record in some area. Numbers repeat
 // across areas, so a citation passes when any area has it. Changelogs and the
 // records themselves are not checked, as they may cite retired numbers.
 function checkAdrCitations(records: Array<AdrRecord>): void {
@@ -264,7 +265,7 @@ function checkAdrCitations(records: Array<AdrRecord>): void {
     ...roots.flatMap(listFiles),
     ...listFiles('scripts'),
     'biome.json',
-  ].filter((path) => existsSync(path));
+  ].filter((path) => ADR_CITING_FILE.test(path) && existsSync(path));
   const reported = new Set<string>();
   for (const path of files) {
     for (const match of readFileSync(path, 'utf8').matchAll(ADR_CITATION)) {
