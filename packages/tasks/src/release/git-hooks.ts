@@ -24,8 +24,15 @@ type HookName = (typeof HOOK_NAMES)[number];
 
 const CANDIDATES = [{ script: 'prepare', value: 'husky' }];
 
-function commitMsgHook(pm: PackageManagerName): string {
-  return `${dlxCommand(pm, 'commitlint', { short: true })} --edit $1\n`;
+// Husky and Vite+ both put `node_modules/.bin` on the PATH of a hook.
+const COMMIT_MSG_HOOK = 'commitlint --edit "$1"\n';
+
+/** Hooks earlier versions wrote, which ran tools the project did not have. */
+function brokenHooks(pm: PackageManagerName): Array<string> {
+  return [
+    `${dlxCommand(pm, 'commitlint', { short: true })} --edit $1\n`,
+    `exec < /dev/tty && ${runScriptCommand(pm, 'cz')} --hook || true\n`,
+  ];
 }
 
 function preCommitHook(
@@ -38,7 +45,7 @@ function preCommitHook(
   const pm = profile.packageManager;
   return hasInstalledDependency(pkg, 'lint-staged')
     ? `${dlxCommand(pm, 'lint-staged', { short: true })}\n`
-    : `${dlxCommand(pm, 'biome', { short: true })} check --write\n`;
+    : '# no-op: lint-staged is not installed\nexit 0\n';
 }
 
 function prePushHook(profile: ProjectProfile): string {
@@ -52,18 +59,19 @@ function prePushHook(profile: ProjectProfile): string {
   return `${runScriptCommand(pm, 'test')}\n`;
 }
 
-function prepareCommitMsgHook(
-  pkg: PackageJson | null,
-  profile: ProjectProfile
-): string {
-  const hasCz =
-    hasInstalledDependency(pkg, 'czg') ||
-    hasInstalledDependency(pkg, 'commitizen');
-  if (!hasCz) {
+function prepareCommitMsgHook(pkg: PackageJson | null): string {
+  const wizard = hasInstalledDependency(pkg, 'czg')
+    ? 'czg'
+    : hasInstalledDependency(pkg, 'commitizen') && 'cz';
+  if (!wizard) {
     return '# no-op: no commit wizard detected\nexit 0\n';
   }
-  const pm = profile.packageManager;
-  return `exec < /dev/tty && ${runScriptCommand(pm, 'cz')} --hook || true\n`;
+  return `# Only a plain \`git commit\` in a terminal opens the wizard. Git sets $2 when
+# there is already a message, such as from -m, a merge, or an amend.
+if [ -z "$2" ] && (: < /dev/tty) 2> /dev/null; then
+  ${wizard} --hook < /dev/tty || true
+fi
+`;
 }
 
 function renderHookContents(
@@ -71,10 +79,10 @@ function renderHookContents(
   profile: ProjectProfile
 ): Record<HookName, string> {
   return {
-    'commit-msg': commitMsgHook(profile.packageManager),
+    'commit-msg': COMMIT_MSG_HOOK,
     'pre-commit': preCommitHook(pkg, profile),
     'pre-push': prePushHook(profile),
-    'prepare-commit-msg': prepareCommitMsgHook(pkg, profile),
+    'prepare-commit-msg': prepareCommitMsgHook(pkg),
   };
 }
 
@@ -116,8 +124,12 @@ export const gitHooksTask = defineTask({
     '.husky/pre-commit',
     '.husky/pre-push',
   ],
-  deps: (_diffs, { profile }) =>
-    profile.vitePlus ? [] : [{ depName: 'husky', dev: true }],
+  deps: (diffs, { profile }) => [
+    ...(profile.vitePlus ? [] : [{ depName: 'husky', dev: true }]),
+    ...(diffs.some(({ after }) => after === COMMIT_MSG_HOOK)
+      ? [{ depName: '@commitlint/cli', dev: true }]
+      : []),
+  ],
   group: 'Release',
   id: 'release/git-hooks',
   keywords: [
@@ -147,9 +159,10 @@ export const gitHooksTask = defineTask({
       !(profile.vitePlus || hooksExist) &&
       missingScripts.length === CANDIDATES.length &&
       !hasInstalledDependency(pkg, 'husky');
+    const broken = brokenHooks(profile.packageManager);
     const filePolicy: TargetPolicy = ({ before }) => {
       if (before !== null) {
-        return 'skip';
+        return broken.includes(before) ? 'patch' : 'skip';
       }
       return forceNew ? undefined : 'patch';
     };

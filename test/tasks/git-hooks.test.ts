@@ -15,13 +15,13 @@ const huskyFiles = {
 };
 
 const prepareCommitMsgCases: Array<
-  [name: string, dep: string, version: string]
+  [name: string, dep: string, command: string]
 > = [
-  ['prepare-commit-msg runs cz when czg is installed', 'czg', '^1.0.0'],
+  ['prepare-commit-msg runs czg when it is installed', 'czg', 'czg --hook'],
   [
     'prepare-commit-msg runs cz when commitizen is installed',
     'commitizen',
-    '^4.0.0',
+    ' cz --hook',
   ],
 ];
 
@@ -83,6 +83,29 @@ describe('gitHooksTask', () => {
     );
   });
 
+  test('replaces the broken hooks earlier versions wrote, and no others', async () => {
+    await withProject(
+      {
+        ...huskyFiles,
+        '.husky/commit-msg': 'pnpx commitlint --edit $1\n',
+        '.husky/prepare-commit-msg':
+          'exec < /dev/tty && pnpm run cz --hook || true\n',
+        'package.json': { devDependencies: { czg: '^1.0.0' }, name: 'p' },
+        'pnpm-lock.yaml': '',
+      },
+      async ({ cwd, profile }) => {
+        const diffs = await diffsOf(gitHooksTask, cwd, profile);
+        const hooks = diffs.filter(({ filepath }) =>
+          filepath.startsWith('.husky/')
+        );
+        expect(hooks.map(({ filepath }) => filepath)).toEqual([
+          '.husky/commit-msg',
+          '.husky/prepare-commit-msg',
+        ]);
+      }
+    );
+  });
+
   test('prepare-commit-msg is no-op when czg is absent', async () => {
     await withProject(
       { 'package.json': { name: 'hooks-test', scripts: {} } },
@@ -99,12 +122,12 @@ describe('gitHooksTask', () => {
 });
 
 describe('gitHooksTask', () => {
-  for (const [name, dep, version] of prepareCommitMsgCases) {
+  for (const [name, dep, command] of prepareCommitMsgCases) {
     test(name, async () => {
       await withProject(
         {
           'package.json': {
-            devDependencies: { [dep]: version },
+            devDependencies: { [dep]: '^1.0.0' },
             name: 'hooks-test',
             scripts: {},
           },
@@ -114,9 +137,7 @@ describe('gitHooksTask', () => {
           const prepareCommitMsg = diffs.find((d) =>
             d.filepath.includes('prepare-commit-msg')
           );
-          expect(prepareCommitMsg?.after).toContain('cz');
-          expect(prepareCommitMsg?.after).toContain('--hook');
-          expect(prepareCommitMsg?.after).toContain('exec < /dev/tty');
+          expect(prepareCommitMsg?.after).toContain(command);
         }
       );
     });

@@ -86,7 +86,7 @@ export function createBiomeTask(options: LintTaskOptions = {}): Task {
     configTargets: ['biome.json', 'biome.jsonc'],
     deps: lintTaskDeps(
       [
-        { depName: '@biomejs/biome', dev: true },
+        { depName: '@biomejs/biome', dev: true, peerOf: 'ultracite' },
         { depName: 'ultracite', dev: true },
       ],
       () => BIOME_FILE

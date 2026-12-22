@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -81,6 +81,25 @@ export async function journeyDir(): Promise<{
     await mkdtemp(path.join(tmpdir(), 'xtarter-e2e-'))
   );
   return { dir, remove: () => rm(dir, { force: true, recursive: true }) };
+}
+
+/** Commit everything, with the project's Git hooks on. */
+export async function commitAll(
+  app: string,
+  message: string
+): Promise<CommandOutcome> {
+  await writeFile(path.join(app, '..', 'message'), message);
+  await shOk(app, 'git add --all');
+  return sh(app, 'git commit --quiet --file=../message');
+}
+
+/** Turn a new app into the GitHub project a user would run xtarterize on. */
+export async function commitAsGitHubProject(app: string): Promise<void> {
+  await mkdir(path.join(app, '.github'));
+  await writeFile(path.join(app, '.github', 'CODEOWNERS'), '');
+  await shOk(app, 'git init --quiet');
+  await shOk(app, 'git add --all');
+  await shOk(app, 'git commit --quiet --message start');
 }
 
 /** Run a command line in a real terminal and type `answer` once `prompt` shows. */

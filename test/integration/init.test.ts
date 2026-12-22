@@ -59,7 +59,7 @@ describe('init integration', () => {
     expect(tasks.some((t) => t.id === 'lint/oxfmt')).toBe(false);
   });
 
-  test('skips biome on standalone oxlint, applies oxlint task', async () => {
+  test('skips biome on standalone oxlint, applies the oxlint and oxfmt tasks', async () => {
     const profile = await fixtureProfile('oxlint-standalone');
     expect(profile.existing.oxlint).toBe(true);
     expect(profile.existing.oxfmt).toBe(false);
@@ -69,7 +69,7 @@ describe('init integration', () => {
     expect(tasks.some((t) => t.id === 'lint/biome')).toBe(false);
     // oxlint task applies because existing.oxlint is true
     expect(tasks.some((t) => t.id === 'lint/oxlint')).toBe(true);
-    // oxfmt task does not apply because no Vite+ and no existing.oxfmt
-    expect(tasks.some((t) => t.id === 'lint/oxfmt')).toBe(false);
+    // `ultracite fix` in the pre-commit hook needs Oxfmt beside Oxlint
+    expect(tasks.some((t) => t.id === 'lint/oxfmt')).toBe(true);
   });
 });

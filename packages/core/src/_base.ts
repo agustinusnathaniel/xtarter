@@ -46,6 +46,11 @@ export interface TaskSearchMeta {
 export interface TaskDep {
   depName: string;
   dev: boolean;
+  /**
+   * A package that needs a recent version of this one. Adding it also brings an
+   * older copy of this dependency up to date.
+   */
+  peerOf?: string;
 }
 
 /** What a task would do to the project as it is on disk now. */

@@ -43,6 +43,15 @@ describe('lintStagedTask', () => {
     expect(diff?.after).toContain('biome check');
   });
 
+  test.each(['eslint', 'prettier'])('leaves %s projects alone', async (dep) => {
+    await withProject(
+      { 'package.json': { devDependencies: { [dep]: '^9.0.0' }, name: 'p' } },
+      async ({ profile }) => {
+        expect(lintStagedTask.applicable(profile)).toBe(false);
+      }
+    );
+  });
+
   test('uses ultracite when present', async () => {
     await withProject(
       {

@@ -22,7 +22,9 @@ function renderLintStagedConfig(cmd: string): string {
 }
 
 export const lintStagedTask = defineTask({
-  applicable: (profile) => !profile.vitePlus,
+  // Its commands lint and format, which ADR 044 leaves to ESLint and Prettier.
+  applicable: (profile) =>
+    !(profile.vitePlus || profile.existing.eslint || profile.existing.prettier),
   configTargets: ['.lintstagedrc.json'],
   deps: [{ depName: 'lint-staged', dev: true }],
   group: 'Quality',
