@@ -54,7 +54,7 @@ function reportRunOutcome(
 
 function reportDryRun(outcome: SessionOutcome, runtime: RuntimeContext): void {
   for (const error of outcome.errors) {
-    logError(`Failed to dryRun ${error}`);
+    logError(error);
   }
   const failures = outcome.dryRunFailures ?? 0;
   if (runtime.format === 'json') {

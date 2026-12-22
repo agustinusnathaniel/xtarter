@@ -3,14 +3,16 @@ import { ciWorkflowTask } from '@tasks/ci/ci.js';
 import { releaseWorkflowTask } from '@tasks/ci/release.js';
 import { renovateTask } from '@tasks/deps/renovate.js';
 import { fixtureDir, fixtureProfile } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 describe('ciWorkflowTask', () => {
   test('renders package-manager-aware quality steps', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const [diff] = await run(
-      ciWorkflowTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const [diff] = await diffsOf(
+      ciWorkflowTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
 
     expect(diff.after).toContain('cache: true');
@@ -24,8 +26,10 @@ describe('ciWorkflowTask', () => {
 describe('autoUpdateWorkflowTask', () => {
   test('updates dependencies and validates the result', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const [diff] = await run(
-      autoUpdateWorkflowTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const [diff] = await diffsOf(
+      autoUpdateWorkflowTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
 
     expect(diff.after).toContain('pnpm update');
@@ -39,8 +43,10 @@ describe('autoUpdateWorkflowTask', () => {
 describe('releaseWorkflowTask', () => {
   test('runs quality checks before release', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const [diff] = await run(
-      releaseWorkflowTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const [diff] = await diffsOf(
+      releaseWorkflowTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
 
     expect(diff.after).toContain('pnpm run lint');
@@ -53,8 +59,10 @@ describe('releaseWorkflowTask', () => {
 describe('renovateTask', () => {
   test('renders the reference-derived renovate defaults', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const [diff] = await run(
-      renovateTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const [diff] = await diffsOf(
+      renovateTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     const config = JSON.parse(diff.after);
 

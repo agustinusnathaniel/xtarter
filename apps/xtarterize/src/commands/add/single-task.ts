@@ -1,5 +1,5 @@
-import type { Task, TaskStatus } from '@xtarterize/core';
-import { logInfo, statusTag } from '@xtarterize/core';
+import type { ResolvedTask, Task } from '@xtarterize/core';
+import { logInfo, resolveFailureMessage, statusTag } from '@xtarterize/core';
 import { Effect } from 'effect';
 
 import type { RunSingleTaskOptions } from '@/commands/add/types.js';
@@ -37,13 +37,10 @@ function reportNotApplicable(session: CommandSession, taskId: string): void {
   );
 }
 
-function reportCheckError(
-  session: CommandSession,
-  taskId: string,
-  detail: string
-): void {
-  const message = `Failed to check ${taskId}: ${detail}`;
-  session.reportOutcome(session.blocked(message, { taskId }));
+function reportCheckError(session: CommandSession, failed: ResolvedTask): void {
+  session.reportOutcome(
+    session.blocked(resolveFailureMessage(failed), { taskId: failed.task.id })
+  );
 }
 
 function reportSkip(
@@ -78,21 +75,16 @@ function confirmApply(): Effect.Effect<boolean | null, PromptError, Prompter> {
 function executeTask(options: {
   includeConflicts: boolean;
   recordTiming: boolean;
+  resolved: ResolvedTask;
   session: CommandSession;
-  status: TaskStatus;
-  task: Task;
 }): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
-    const { includeConflicts, recordTiming, session, status, task } = options;
-    const { runtime } = session;
+    const { includeConflicts, recordTiming, resolved, session } = options;
+    const { profile, runtime } = session;
 
-    let effective = task;
+    let { task } = resolved;
     if (!runtime.quiet) {
-      const refined = yield* refineTaskChoices(
-        [task],
-        session.runtime.cwd,
-        session.profile
-      );
+      const refined = yield* refineTaskChoices([task], runtime.cwd, profile);
       if (refined === null) {
         session.reportOutcome(session.cancelled());
         return;
@@ -101,15 +93,14 @@ function executeTask(options: {
       if (first === undefined) {
         return;
       }
-      effective = first;
-    }
+      const preview =
+        first === task ? [resolved] : yield* session.resolve([first]);
+      task = first;
 
-    const plan = yield* session.plan({ includeConflicts, tasks: [effective] });
-    if (!runtime.quiet) {
       // Plan diffs are raw before/after pairs; merging adds the stats and
       // hunks the preview renders, matching `diff` and `--dry-run`.
       displayDiffs(
-        mergeFileDiffs(plan.entries[0]?.diffs ?? []),
+        mergeFileDiffs(preview.flatMap((entry) => entry.diffs)),
         runtime.format
       );
       const proceed = yield* confirmApply();
@@ -122,16 +113,12 @@ function executeTask(options: {
       }
     }
 
-    const result = yield* session.execute(plan);
-    // Only this task's own failure may fail the run. Session-wide check errors
-    // belong to unrelated tasks; the requested task's own check error is already
-    // reported before execution by `runSingleTask`.
     session.reportOutcome(
-      session.outcomeFor(result, {
-        includeCheckErrors: false,
+      yield* session.apply([task], {
+        includeConflicts,
         recordTiming,
         taskId: task.id,
-        taskStatus: status,
+        taskStatus: resolved.status,
       })
     );
   });
@@ -143,7 +130,7 @@ export function runSingleTask(
 ): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
     const { includeConflicts, recordTiming, session, taskId } = options;
-    const { allTasks, runtime, statuses } = session;
+    const { allTasks, runtime } = session;
     const jsonMode = runtime.format === 'json';
 
     const task = allTasks.find((entry) => entry.id === taskId);
@@ -157,13 +144,17 @@ export function runSingleTask(
       return;
     }
 
-    const checkError = session.checkErrors.get(task.id);
-    if (checkError) {
-      reportCheckError(session, task.id, checkError);
+    // An applicable task can be missing from the session: its monorepo scope
+    // excludes it from bulk runs, but naming it is an explicit request.
+    const resolved =
+      session.tasks.find((entry) => entry.task.id === taskId) ??
+      (yield* session.resolve([task]))[0];
+    if (resolved.error !== undefined) {
+      reportCheckError(session, resolved);
       return;
     }
 
-    const status = statuses.get(task.id) ?? 'new';
+    const { status } = resolved;
     if (!runtime.quiet) {
       console.log(`${statusTag(status)} ${task.id}`);
     }
@@ -180,9 +171,8 @@ export function runSingleTask(
     yield* executeTask({
       includeConflicts,
       recordTiming,
+      resolved,
       session,
-      status,
-      task,
     });
   });
 }

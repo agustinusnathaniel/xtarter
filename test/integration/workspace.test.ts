@@ -1,5 +1,5 @@
 import { withProject } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, run, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 describe('pnpm workspace root', () => {
@@ -24,10 +24,10 @@ describe('pnpm workspace root', () => {
         expect(profile.packageManager).toBe('pnpm');
 
         const { czgTask } = await import('@tasks/release/czg.js');
-        const status = await run(czgTask.check(cwd, profile));
+        const status = await statusOf(czgTask, cwd, profile);
         expect(status).toBe('patch');
 
-        const diffs = await run(czgTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(czgTask, cwd, profile);
         const pkgDiff = diffs.find((d) => d.filepath === 'package.json');
         expect(pkgDiff?.after).toContain('"commit": "czg"');
 

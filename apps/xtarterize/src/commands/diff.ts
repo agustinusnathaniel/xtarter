@@ -16,15 +16,10 @@ export const diffCommand = cliCommand({
       return;
     }
 
-    const actionableTasks = session.tasks.filter((task) =>
-      isActionableStatus(session.statuses.get(task.id), true)
+    session.reportOutcome(
+      session.dryRun(
+        session.tasks.filter((entry) => isActionableStatus(entry.status, true))
+      )
     );
-    const outcome = await runCliProgram(session.dryRun(actionableTasks), {
-      jsonMode: session.runtime.format === 'json',
-    });
-    if (!outcome) {
-      return;
-    }
-    session.reportOutcome(outcome);
   },
 });

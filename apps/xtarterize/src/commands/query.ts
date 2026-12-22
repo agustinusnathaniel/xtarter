@@ -1,12 +1,9 @@
 import type { Task, TaskStatus } from '@xtarterize/core';
-import {
-  detectPackageManager,
-  resolveTaskStatuses,
-  scoreTasks,
-  tokenize,
-} from '@xtarterize/core';
+import { detectPackageManager, scoreTasks, tokenize } from '@xtarterize/core';
+import { Effect } from 'effect';
 
 import { cliCommand } from '@/commands/command.js';
+import type { CliServices } from '@/runtime.js';
 import { runCliProgram } from '@/runtime.js';
 import type { CommandSession } from '@/session.js';
 import { openSession } from '@/session.js';
@@ -51,29 +48,21 @@ function resolveQueryLimits(args: {
   return { limits: { limit, threshold } };
 }
 
-async function resolveMatchedStatuses(options: {
-  matchedTasks: Array<Task>;
-  session: CommandSession;
-}): Promise<Map<string, TaskStatus> | undefined> {
-  const { matchedTasks, session } = options;
-  const applicableIds = new Set(session.tasks.map((task) => task.id));
-  const statuses = new Map(session.statuses);
-  const unresolved = matchedTasks.filter((task) => !applicableIds.has(task.id));
-  if (unresolved.length === 0) {
-    return statuses;
-  }
-
-  const extraStatuses = await runCliProgram(
-    resolveTaskStatuses(unresolved, session.runtime.cwd, session.profile),
-    { jsonMode: session.runtime.format === 'json' }
+/** Statuses of the matched tasks, including ones outside this project's set. */
+function resolveMatchedStatuses(
+  session: CommandSession,
+  matched: Array<Task>
+): Effect.Effect<Map<string, TaskStatus>, never, CliServices> {
+  const known = new Set(session.tasks.map((entry) => entry.task.id));
+  return Effect.map(
+    session.resolve(matched.filter((task) => !known.has(task.id))),
+    (extra) =>
+      new Map(
+        [...session.tasks, ...extra].map(
+          (entry) => [entry.task.id, entry.status] as const
+        )
+      )
   );
-  if (!extraStatuses) {
-    return undefined;
-  }
-  for (const [taskId, status] of extraStatuses) {
-    statuses.set(taskId, status);
-  }
-  return statuses;
 }
 
 export const queryCommand = cliCommand({
@@ -125,10 +114,10 @@ export const queryCommand = cliCommand({
       minScore: limits.threshold,
     });
     const matchedTasks = results.map((result) => result.task);
-    const statuses = await resolveMatchedStatuses({
-      matchedTasks,
-      session,
-    });
+    const statuses = await runCliProgram(
+      resolveMatchedStatuses(session, matchedTasks),
+      { jsonMode: ctx.format === 'json' }
+    );
     if (!statuses) {
       return;
     }

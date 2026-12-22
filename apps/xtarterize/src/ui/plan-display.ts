@@ -1,11 +1,10 @@
-import type { Task, TaskStatus } from '@xtarterize/core';
+import type { ResolvedTask } from '@xtarterize/core';
 import { pc, statusTag } from '@xtarterize/core';
 
 import { createCliTable } from '@/ui/table-chars.js';
 
 export function displayPlan(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>,
+  tasks: Array<ResolvedTask>,
   title = 'Conformance plan'
 ): void {
   console.log('');
@@ -14,8 +13,7 @@ export function displayPlan(
 
   const table = createCliTable('Status', 'Task', 'ID', 'Group');
 
-  for (const task of tasks) {
-    const status = statuses.get(task.id) ?? 'new';
+  for (const { status, task } of tasks) {
     table.push([
       statusTag(status),
       task.label,

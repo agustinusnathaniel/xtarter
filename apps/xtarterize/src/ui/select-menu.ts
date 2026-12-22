@@ -1,43 +1,28 @@
-import type { Task, TaskStatus } from '@xtarterize/core';
+import type { ResolvedTask } from '@xtarterize/core';
 import { Effect } from 'effect';
 
-import type { TaskWithStatus } from '@/commands/add/types.js';
 import type { PromptError } from '@/ui/prompter.js';
 import { Prompter } from '@/ui/prompter.js';
 import { defaultSelectedIds, statusHint } from '@/utils/display.js';
 
-/** Hint for a picker entry: check failures stay distinct from real conflicts. */
-function hintForEntry(
-  entry: TaskWithStatus | { status?: TaskStatus; task: { id: string } },
-  checkErrors?: ReadonlyMap<string, string>
-): string {
-  if (checkErrors?.has(entry.task.id)) {
-    return 'check failed';
-  }
-  return statusHint(entry.status);
+/** Failed checks stay distinct from real conflicts, which share the status. */
+function hintFor(entry: ResolvedTask): string {
+  return entry.error === undefined ? statusHint(entry.status) : 'check failed';
 }
 
 /** Resolve selected task IDs, or `null` when the user cancels the prompt. */
 export function selectTasks(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>,
-  checkErrors?: ReadonlyMap<string, string>
+  tasks: Array<ResolvedTask>
 ): Effect.Effect<Array<string> | null, PromptError, Prompter> {
-  const options = tasks.map((task) => ({
-    hint: checkErrors?.has(task.id)
-      ? 'check failed'
-      : statusHint(statuses.get(task.id)),
-    label: `${task.label} (${task.id})`,
-    value: task.id,
+  const options = tasks.map((entry) => ({
+    hint: hintFor(entry),
+    label: `${entry.task.label} (${entry.task.id})`,
+    value: entry.task.id,
   }));
-
-  const defaultSelected = defaultSelectedIds(
-    tasks.map((task) => ({ status: statuses.get(task.id), task }))
-  );
 
   return Effect.flatMap(Prompter, (prompter) =>
     prompter.multiselect<string>({
-      initialValues: defaultSelected,
+      initialValues: defaultSelectedIds(tasks),
       message: 'Select tasks to apply:',
       options,
     })
@@ -45,16 +30,15 @@ export function selectTasks(
 }
 
 export function buildGroupedOptions(
-  tasksWithStatus: Array<TaskWithStatus>,
-  checkErrors?: ReadonlyMap<string, string>
+  tasks: Array<ResolvedTask>
 ): Record<string, Array<{ value: string; label: string }>> {
   const groups: Record<string, Array<{ value: string; label: string }>> = {};
-  for (const entry of tasksWithStatus) {
+  for (const entry of tasks) {
     const group = entry.task.group;
     if (!groups[group]) {
       groups[group] = [];
     }
-    const hint = hintForEntry(entry, checkErrors);
+    const hint = hintFor(entry);
     groups[group].push({
       label: `${entry.task.label} (${entry.task.id})${hint ? ` - ${hint}` : ''}`,
       value: entry.task.id,
@@ -65,14 +49,13 @@ export function buildGroupedOptions(
 
 /** Resolve the selected task IDs, or `null` when the user cancels. */
 export function selectTasksGrouped(
-  tasksWithStatus: Array<TaskWithStatus>,
-  checkErrors?: ReadonlyMap<string, string>
+  tasks: Array<ResolvedTask>
 ): Effect.Effect<Array<string> | null, PromptError, Prompter> {
   return Effect.flatMap(Prompter, (prompter) =>
     prompter.groupMultiselect({
-      initialValues: defaultSelectedIds(tasksWithStatus),
+      initialValues: defaultSelectedIds(tasks),
       message: 'Select tasks to add:',
-      options: buildGroupedOptions(tasksWithStatus, checkErrors),
+      options: buildGroupedOptions(tasks),
       required: true,
     })
   );

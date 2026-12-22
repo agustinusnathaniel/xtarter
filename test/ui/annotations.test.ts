@@ -1,22 +1,19 @@
-import { makeStatuses, makeTask } from '@test/helpers/factories.js';
+import { makeResolved } from '@test/helpers/factories.js';
 import { formatCheckAnnotations } from '@xtarterize/app/ui/annotations.js';
-import type { DiagnosticCheck } from '@xtarterize/core';
+import type { DiagnosticCheck, TaskStatus } from '@xtarterize/core';
 import { describe, expect } from 'vite-plus/test';
 
-const annotationTask = (
-  id: string,
-  label: string,
-  configTargets?: Array<string>
-) => makeTask({ check: 'skip', configTargets, group: 'test', id, label });
+const strictTask = (
+  status: TaskStatus,
+  configTargets?: Array<string>,
+  label = 'Strict TypeScript'
+) => makeResolved({ configTargets, id: 'ts/strict', label, status });
 
 describe('formatCheckAnnotations', () => {
   test('emits error annotation per non-conformant task with file target', () => {
-    const tasks = [
-      annotationTask('ts/strict', 'Strict TypeScript', ['tsconfig.json']),
-    ];
-    const statuses = makeStatuses([['ts/strict', 'patch']]);
+    const tasks = [strictTask('patch', ['tsconfig.json'])];
 
-    const output = formatCheckAnnotations(tasks, statuses, []);
+    const output = formatCheckAnnotations(tasks, []);
 
     expect(output).toContain(
       '::error file=tsconfig.json,title=Strict TypeScript::ts/strict is patch'
@@ -24,27 +21,18 @@ describe('formatCheckAnnotations', () => {
   });
 
   test('omits conformant tasks', () => {
-    const tasks = [
-      annotationTask('ts/strict', 'Strict TypeScript', ['tsconfig.json']),
-    ];
-    const statuses = makeStatuses([['ts/strict', 'skip']]);
+    const tasks = [strictTask('skip', ['tsconfig.json'])];
 
-    const output = formatCheckAnnotations(tasks, statuses, []);
+    const output = formatCheckAnnotations(tasks, []);
 
     expect(output).not.toContain('ts/strict');
-    expect(formatCheckAnnotations([], new Map(), [])).toBe('');
+    expect(formatCheckAnnotations([], [])).toBe('');
   });
 
   test('uses configTargets[0] as file', () => {
-    const tasks = [
-      annotationTask('ts/strict', 'Strict TypeScript', [
-        'tsconfig.json',
-        'package.json',
-      ]),
-    ];
-    const statuses = makeStatuses([['ts/strict', 'new']]);
+    const tasks = [strictTask('new', ['tsconfig.json', 'package.json'])];
 
-    const output = formatCheckAnnotations(tasks, statuses, []);
+    const output = formatCheckAnnotations(tasks, []);
 
     expect(output).toContain('file=tsconfig.json');
     expect(output).not.toContain('package.json');
@@ -53,10 +41,9 @@ describe('formatCheckAnnotations', () => {
 
 describe('formatCheckAnnotations', () => {
   test('omits file when no configTargets', () => {
-    const tasks = [annotationTask('ts/strict', 'Strict TypeScript')];
-    const statuses = makeStatuses([['ts/strict', 'patch']]);
+    const tasks = [strictTask('patch')];
 
-    const output = formatCheckAnnotations(tasks, statuses, []);
+    const output = formatCheckAnnotations(tasks, []);
 
     expect(output).toMatch(/^::error title=Strict TypeScript::/u);
   });
@@ -68,7 +55,7 @@ describe('formatCheckAnnotations', () => {
       { message: 'ok', name: 'Passing', status: 'pass' },
     ];
 
-    const output = formatCheckAnnotations([], new Map(), diagnostics);
+    const output = formatCheckAnnotations([], diagnostics);
 
     expect(output).toContain('::error title=Conflict::Biome + ESLint');
     expect(output).toContain('::warning title=Tools::missing');
@@ -78,13 +65,12 @@ describe('formatCheckAnnotations', () => {
 
 describe('formatCheckAnnotations', () => {
   test('escapes property and data values', () => {
-    const tasks = [annotationTask('ts/strict', 'A:B, C%', ['tsconfig.json'])];
-    const statuses = makeStatuses([['ts/strict', 'patch']]);
+    const tasks = [strictTask('patch', ['tsconfig.json'], 'A:B, C%')];
     const diagnostics: Array<DiagnosticCheck> = [
       { message: '100% done\nnext', name: 'Tool', status: 'fail' },
     ];
 
-    const output = formatCheckAnnotations(tasks, statuses, diagnostics);
+    const output = formatCheckAnnotations(tasks, diagnostics);
 
     expect(output).toContain('title=A%3AB%2C C%25');
     expect(output).toContain('100%25 done%0Anext');
@@ -94,15 +80,11 @@ describe('formatCheckAnnotations', () => {
 
   test('annotations join with newline', () => {
     const tasks = [
-      annotationTask('ts/strict', 'Strict TypeScript', ['tsconfig.json']),
-      annotationTask('lint/biome', 'Biome', ['biome.json']),
+      strictTask('patch', ['tsconfig.json']),
+      makeResolved({ configTargets: ['biome.json'], id: 'lint/biome' }),
     ];
-    const statuses = makeStatuses([
-      ['ts/strict', 'patch'],
-      ['lint/biome', 'new'],
-    ]);
 
-    const output = formatCheckAnnotations(tasks, statuses, []);
+    const output = formatCheckAnnotations(tasks, []);
 
     const lines = output.split('\n');
     expect(lines).toHaveLength(2);

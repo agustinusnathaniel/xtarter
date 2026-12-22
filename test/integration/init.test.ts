@@ -1,6 +1,6 @@
 import { fixtureDir, fixtureProfile } from '@test/helpers/project.js';
 import { run } from '@test/helpers/run.js';
-import { resolveTaskStatuses, resolveTasks } from '@xtarterize/core';
+import { resolveTasks, selectApplicableTasks } from '@xtarterize/core';
 import { getAllTasks } from '@xtarterize/tasks';
 import { describe, expect } from 'vite-plus/test';
 
@@ -13,18 +13,16 @@ describe('init integration', () => {
     expect(profile.framework).toBe('react');
     expect(profile.bundler).toBe('vite');
 
-    const tasks = resolveTasks(profile, allTasks);
+    const tasks = selectApplicableTasks(profile, allTasks);
     expect(tasks.length).toBeGreaterThan(0);
     expect(tasks.some((t) => t.id === 'lint/biome')).toBe(true);
     expect(tasks.some((t) => t.id === 'lint/oxlint')).toBe(false);
     expect(tasks.some((t) => t.id === 'lint/oxfmt')).toBe(false);
 
-    const statuses = await run(resolveTaskStatuses(tasks, testDir, profile));
-    const actionableTasks = tasks.filter((t) => {
-      const status = statuses.get(t.id);
-      return status === 'new' || status === 'patch';
-    });
-    expect(actionableTasks.length).toBeGreaterThan(0);
+    const resolved = await run(resolveTasks(tasks, testDir, profile));
+    expect(
+      resolved.some(({ status }) => status === 'new' || status === 'patch')
+    ).toBe(true);
   });
 
   test('applies oxlint/oxfmt tasks on vite-plus-no-lint, not biome', async () => {
@@ -32,7 +30,7 @@ describe('init integration', () => {
     expect(profile.vitePlus).toBe(true);
     expect(profile.existing.biome).toBe(false);
 
-    const tasks = resolveTasks(profile, allTasks);
+    const tasks = selectApplicableTasks(profile, allTasks);
     expect(tasks.some((t) => t.id === 'lint/biome')).toBe(false);
     expect(tasks.some((t) => t.id === 'lint/oxlint')).toBe(true);
     expect(tasks.some((t) => t.id === 'lint/oxfmt')).toBe(true);
@@ -45,7 +43,7 @@ describe('init integration', () => {
     expect(profile.vitePlus).toBe(true);
     expect(profile.existing.biome).toBe(true);
 
-    const tasks = resolveTasks(profile, allTasks);
+    const tasks = selectApplicableTasks(profile, allTasks);
     expect(tasks.some((t) => t.id === 'lint/biome')).toBe(true);
     expect(tasks.some((t) => t.id === 'lint/oxlint')).toBe(false);
     expect(tasks.some((t) => t.id === 'lint/oxfmt')).toBe(false);
@@ -55,7 +53,7 @@ describe('init integration', () => {
     const profile = await fixtureProfile('eslint-project');
     expect(profile.existing.eslint).toBe(true);
 
-    const tasks = resolveTasks(profile, allTasks);
+    const tasks = selectApplicableTasks(profile, allTasks);
     expect(tasks.some((t) => t.id === 'lint/biome')).toBe(false);
     expect(tasks.some((t) => t.id === 'lint/oxlint')).toBe(false);
     expect(tasks.some((t) => t.id === 'lint/oxfmt')).toBe(false);
@@ -67,7 +65,7 @@ describe('init integration', () => {
     expect(profile.existing.oxfmt).toBe(false);
     expect(profile.vitePlus).toBe(false);
 
-    const tasks = resolveTasks(profile, allTasks);
+    const tasks = selectApplicableTasks(profile, allTasks);
     expect(tasks.some((t) => t.id === 'lint/biome')).toBe(false);
     // oxlint task applies because existing.oxlint is true
     expect(tasks.some((t) => t.id === 'lint/oxlint')).toBe(true);

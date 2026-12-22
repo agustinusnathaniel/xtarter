@@ -51,23 +51,19 @@ export function printTiming(
   }
 
   if (recordTiming && apply && apply.tasks.length > 0) {
-    const headerLabel = `${'Task'.padEnd(42)} ${'Check'.padEnd(10)} ${'Dry-run'.padEnd(10)} ${'Apply'.padEnd(10)}`;
+    const headerLabel = `${'Task'.padEnd(42)} ${'Check'.padEnd(10)} ${'Apply'.padEnd(10)}`;
     lines.push(`  ${pc.dim(headerLabel)}`);
     for (const t of apply.tasks) {
       const check =
         t.checkMs === undefined || t.checkMs === null
           ? '-'
           : formatMs(t.checkMs);
-      const dry =
-        t.dryRunMs === undefined || t.dryRunMs === null
-          ? '-'
-          : formatMs(t.dryRunMs);
       const app =
         t.applyMs === undefined || t.applyMs === null
           ? '-'
           : formatMs(t.applyMs);
       lines.push(
-        `  ${t.label.padEnd(42)} ${check.padEnd(10)} ${dry.padEnd(10)} ${app.padEnd(10)}`
+        `  ${t.label.padEnd(42)} ${check.padEnd(10)} ${app.padEnd(10)}`
       );
     }
   }

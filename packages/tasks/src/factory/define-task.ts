@@ -3,6 +3,7 @@ import type {
   ProjectProfile,
   Task,
   TaskDep,
+  TaskResolution,
   TaskScope,
   TaskSearchMeta,
   TaskServices,
@@ -38,25 +39,15 @@ export type {
 export type SpecResult<A> =
   A | Promise<A> | Effect.Effect<A, TaskError, TaskServices>;
 
-/** A `Task` from `defineTask`, which always implements `getDeps`. */
-export type DefinedTask = Task & {
-  getDeps: NonNullable<Task['getDeps']>;
-};
-
 export interface TaskAction {
   check: (cwd: string, profile: ProjectProfile) => SpecResult<TaskStatus>;
   run: (cwd: string, profile: ProjectProfile) => SpecResult<void>;
 }
 
-export interface TaskResolution {
-  deps: Array<TaskDep>;
-  diffs: Array<FileDiff>;
-  status: TaskStatus;
+/** The resolution a dependency resolver receives, before deps are evaluated. */
+export interface SpecResolution extends Omit<TaskResolution, 'deps'> {
   targets: Array<ResolvedTarget>;
 }
-
-/** The resolution a dependency resolver receives, before deps are evaluated. */
-export type SpecResolution = Omit<TaskResolution, 'deps'>;
 
 /** Context a dependency resolver needs beyond the resolution itself. */
 export interface DepResolverContext {
@@ -208,7 +199,6 @@ function resolveSpec(
         ...targets.map((target) => target.status),
         ...actionStatuses,
       ]),
-      targets,
     };
   });
 }
@@ -264,44 +254,28 @@ function resolveSearchMeta(spec: TaskSpec): TaskSearchMeta | undefined {
 }
 
 /**
- * Build one `defineTask` entry method: resolve the spec once, project the
- * resolution, and label failures at the boundary.
+ * Build a Task from a declarative spec. The spec resolves on every call, so
+ * `apply` sees writes made since the plan, and spec functions may be
+ * synchronous, async, or Effect-based.
  */
-function defineMethod<A>(
-  spec: TaskSpec,
-  method: string,
-  project: (resolution: TaskResolution) => A
-) {
-  return (cwd: string, profile: ProjectProfile) =>
-    labelFailure(
-      spec.id,
-      method,
-      Effect.map(resolveSpec(spec, { cwd, profile }), project)
-    );
-}
-
-/**
- * Build a Task from a declarative spec. One resolution produces the status, the
- * diffs, and the dependency list, so check, dryRun, apply, and the apply plan
- * cannot disagree about the same project. The spec resolves lazily on each
- * invocation, and spec functions may be synchronous, async, or Effect-based.
- */
-export function defineTask(spec: TaskSpec): DefinedTask {
+export function defineTask(spec: TaskSpec): Task {
   return {
     applicable: spec.applicable,
-    apply(cwd, profile) {
-      return labelFailure(
+    apply: (cwd, profile) =>
+      labelFailure(
         spec.id,
         'defineTask.apply',
         applySpec(spec, { cwd, profile })
-      );
-    },
-    check: defineMethod(spec, 'defineTask.check', (r) => r.status),
-    dryRun: defineMethod(spec, 'defineTask.dryRun', (r) => r.diffs),
-    getDeps: defineMethod(spec, 'defineTask.getDeps', (r) => r.deps),
+      ),
     group: spec.group,
     id: spec.id,
     label: spec.label,
+    resolve: (cwd, profile) =>
+      labelFailure(
+        spec.id,
+        'defineTask.resolve',
+        resolveSpec(spec, { cwd, profile })
+      ),
     scope: spec.scope,
     searchMeta: resolveSearchMeta(spec),
   };
@@ -310,6 +284,6 @@ export function defineTask(spec: TaskSpec): DefinedTask {
 /** defineTask sugar for the common case of exactly one static target. */
 export function defineSingleTargetTask(
   spec: Omit<TaskSpec, 'targets'> & { target: TaskTarget }
-): DefinedTask {
+): Task {
   return defineTask({ ...spec, targets: [spec.target] });
 }

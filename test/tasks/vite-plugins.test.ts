@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { viteCheckerTask } from '@tasks/vite/checker.js';
 import { fixtureProfile, withProject } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { run, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 describe('viteCheckerTask', () => {
@@ -27,7 +27,7 @@ describe('viteCheckerTask', () => {
         'vite.config.ts': `import checker from 'vite-plugin-checker'\nexport default { plugins: [checker()] }\n`,
       },
       async ({ cwd, profile }) => {
-        await expect(run(viteCheckerTask.check(cwd, profile))).resolves.toBe(
+        await expect(statusOf(viteCheckerTask, cwd, profile)).resolves.toBe(
           'skip'
         );
       }

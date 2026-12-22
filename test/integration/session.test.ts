@@ -1,6 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { makeProfile, makeTask } from '@test/helpers/factories.js';
+import {
+  makeProfile,
+  makeResolved,
+  makeTask,
+} from '@test/helpers/factories.js';
 import type { ProjectFileMap } from '@test/helpers/project.js';
 import { withProject } from '@test/helpers/project.js';
 import { createScriptedPrompter } from '@test/helpers/prompter.js';
@@ -8,7 +12,7 @@ import { run, runCli } from '@test/helpers/run.js';
 import { addProgram } from '@xtarterize/app/commands/add/index.js';
 import { selectTasksToApply } from '@xtarterize/app/commands/add/interactive.js';
 import { resolveActionableTasks } from '@xtarterize/app/commands/run-command.js';
-import { buildDryRunOutcome, openSession } from '@xtarterize/app/session.js';
+import { openSession } from '@xtarterize/app/session.js';
 import {
   formatCheckResult,
   formatListResult,
@@ -16,8 +20,7 @@ import {
 import { reportSessionOutcome } from '@xtarterize/app/ui/reporter.js';
 import { buildGroupedOptions } from '@xtarterize/app/ui/select-menu.js';
 import { defaultSelectedIds } from '@xtarterize/app/utils/display.js';
-import type { ApplyPlan, ResolveTiming } from '@xtarterize/core';
-import { readRunManifest } from '@xtarterize/core';
+import { listBackups, readRunManifest } from '@xtarterize/core';
 import { Effect } from 'effect';
 import {
   afterEach,
@@ -121,13 +124,13 @@ describe('command session', () => {
         return;
       }
 
-      const task = session.tasks.find((entry) => entry.id === PANEL);
+      const task = session.tasks.find((entry) => entry.task.id === PANEL);
       expect(task).toBeDefined();
       if (!task) {
         return;
       }
 
-      const outcome = await run(session.apply([task]));
+      const outcome = await run(session.apply([task.task]));
       session.reportOutcome(outcome);
 
       expect(coreMocks.planTasks).toHaveBeenCalledTimes(1);
@@ -153,9 +156,9 @@ describe('command session', () => {
       expect(coreMocks.runPreflight).toHaveBeenCalledTimes(1);
 
       if (session) {
-        const task = session.tasks.find((entry) => entry.id === PANEL);
+        const task = session.tasks.find((entry) => entry.task.id === PANEL);
         if (task) {
-          await run(session.apply([task]));
+          await run(session.apply([task.task]));
         }
       }
       // Plan and execute must not repeat open's side effects.
@@ -226,68 +229,14 @@ describe('command session', () => {
   });
 });
 
-describe('buildDryRunOutcome', () => {
-  test('reports check-failed entries as failures with ok:false and real skipped count', () => {
-    const skippedTask = makeTask({
-      id: 'mock/skipped',
-      label: 'Mock Skipped',
-    });
-    const boomTask = makeTask({ id: 'mock/boom', label: 'Mock Boom' });
-    const plan: ApplyPlan = {
-      dependencies: [],
-      entries: [
-        {
-          checkMs: 1,
-          diffs: [],
-          dryRunMs: 0,
-          skipped: true,
-          status: 'skip',
-          task: skippedTask,
-        },
-        {
-          checkError: 'check boom',
-          checkMs: 2,
-          diffs: [],
-          dryRunMs: 0,
-          skipped: false,
-          status: 'conflict',
-          task: boomTask,
-        },
-      ],
-      files: [],
-    };
-    const timing: ResolveTiming = {
-      detectionMs: 0,
-      resolutionMs: 0,
-      resolutionSumMs: 0,
-    };
+const good = makeResolved({ id: 'mock/good', status: 'patch' });
+const boom = makeResolved({ error: 'check boom', id: 'mock/boom' });
 
-    const outcome = buildDryRunOutcome(plan, timing);
-
-    expect(outcome.ok).toBe(false);
-    expect(outcome.dryRunFailures).toBe(1);
-    expect(outcome.skipped).toBe(1);
-    expect(
-      outcome.errors.some(
-        (error) => error.includes('mock/boom') && error.includes('check boom')
-      )
-    ).toBe(true);
-  });
-});
-
-describe('check-threw bulk selection', () => {
-  test('selectTasksToApply excludes check-threw from --all', async () => {
-    const good = makeTask({ id: 'mock/good', label: 'Good' });
-    const boom = makeTask({ id: 'mock/boom', label: 'Boom' });
+describe('failed resolution selection', () => {
+  test('selectTasksToApply leaves it out of --all', async () => {
     const session = {
-      checkErrorMessages: ['Failed to check mock/boom: check boom'],
-      checkErrors: new Map([['mock/boom', 'check boom']]),
-      reportOutcome: () => undefined,
+      failedTasks: [boom],
       runtime: { quiet: true },
-      statuses: new Map([
-        ['mock/good', 'patch'],
-        ['mock/boom', 'conflict'],
-      ]),
       tasks: [good, boom],
     } as never;
     for (const includeConflicts of [false, true]) {
@@ -299,88 +248,112 @@ describe('check-threw bulk selection', () => {
           session,
         })
       );
-      expect(selected?.map((entry) => entry.task.id)).toEqual(['mock/good']);
+      expect(selected).toEqual([good]);
     }
   });
 
-  test('resolveActionableTasks excludes check-threw separately', () => {
-    const good = makeTask({ id: 'mock/good', label: 'Good' });
-    const boom = makeTask({ id: 'mock/boom', label: 'Boom' });
-    const { actionable, excludedCheckFailed } = resolveActionableTasks(
-      [good, boom],
-      new Map([
-        ['mock/good', 'patch'],
-        ['mock/boom', 'conflict'],
-      ]),
-      {
+  test('resolveActionableTasks returns it apart', () => {
+    expect(
+      resolveActionableTasks([good, boom], {
         actionableStatuses: ['patch', 'conflict'],
-        checkErrors: new Map([['mock/boom', 'check boom']]),
-      }
-    );
-    expect(actionable.map((task) => task.id)).toEqual(['mock/good']);
-    expect(excludedCheckFailed.map((task) => task.id)).toEqual(['mock/boom']);
+      })
+    ).toEqual({ actionable: [good], failed: [boom] });
   });
 });
 
-describe('check-threw display', () => {
+describe('failed resolution display', () => {
   test('picker renders check failed hint and stays unselected', () => {
-    const entries = [
-      {
-        status: 'patch' as const,
-        task: makeTask({ id: 'mock/good', label: 'Good' }),
-      },
-      {
-        status: 'conflict' as const,
-        task: makeTask({ id: 'mock/boom', label: 'Boom' }),
-      },
-    ];
-    const labels = Object.values(
-      buildGroupedOptions(entries, new Map([['mock/boom', 'check boom']]))
-    )
+    const labels = Object.values(buildGroupedOptions([good, boom]))
       .flat()
       .map((entry) => entry.label);
     const boomLabel = labels.find((label) => label.includes('mock/boom'));
     expect(boomLabel).toContain('check failed');
     expect(boomLabel).not.toContain('conflict');
-    expect(defaultSelectedIds(entries)).toEqual(['mock/good']);
+    expect(defaultSelectedIds([good, boom])).toEqual(['mock/good']);
   });
 
-  test('list JSON keeps conflict status with additive checkError', () => {
-    const tasks = [makeTask({ group: 'test', id: 'mock/boom', label: 'Boom' })];
-    const parsed = JSON.parse(
-      formatListResult({
-        checkErrors: new Map([['mock/boom', 'check boom']]),
-        profile: makeProfile(),
-        statuses: new Map([['mock/boom', 'conflict']]),
-        tasks,
-      })
-    ) as { tasks: Array<{ checkError?: string; id: string; status: string }> };
-    expect(parsed.tasks[0]).toMatchObject({
-      checkError: 'check boom',
-      id: 'mock/boom',
-      status: 'conflict',
+  test('list and check JSON keep conflict status with additive checkError', () => {
+    const profile = makeProfile();
+    for (const json of [
+      formatListResult({ profile, tasks: [boom] }),
+      formatCheckResult({ diagnostics: [], tasks: [boom] }),
+    ]) {
+      expect(JSON.parse(json).tasks[0]).toMatchObject({
+        checkError: 'check boom',
+        id: 'mock/boom',
+        status: 'conflict',
+      });
+    }
+  });
+});
+
+describe('command session', () => {
+  test('dryRun reports failures and skips without reading the project again', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      const resolve = vi.fn(() => Effect.die(new Error('check boom')));
+      mockGetAllTasks.mockImplementationOnce(() => [
+        makeTask({ id: 'mock/skipped', status: 'skip' }),
+        makeTask({ id: 'mock/boom', resolve }),
+      ]);
+      const session = await run(openSession({ cwd, quiet: true }));
+      const outcome = session?.dryRun(session.tasks);
+
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(outcome).toMatchObject({
+        dryRunFailures: 1,
+        errors: ['Failed to check mock/boom: check boom'],
+        ok: false,
+        skipped: 1,
+      });
     });
   });
 
-  test('check JSON keeps conflict status with additive checkError', () => {
-    const tasks = [makeTask({ group: 'test', id: 'mock/boom', label: 'Boom' })];
-    const parsed = JSON.parse(
-      formatCheckResult({
-        checkErrors: new Map([['mock/boom', 'check boom']]),
-        diagnostics: [],
-        statuses: new Map([['mock/boom', 'conflict']]),
-        tasks,
-      })
-    ) as { tasks: Array<{ checkError?: string; id: string; status: string }> };
-    expect(parsed.tasks[0]).toMatchObject({
-      checkError: 'check boom',
-      id: 'mock/boom',
-      status: 'conflict',
+  test('apply backs up files that changed after the session opened', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      const session = await run(openSession({ cwd, quiet: true }));
+      const strict = session?.tasks.find((entry) => entry.task.id === PANEL);
+      if (!(session && strict)) {
+        throw new Error(`${PANEL} did not resolve`);
+      }
+      const tsconfig = path.join(cwd, 'tsconfig.json');
+      await fs.writeFile(tsconfig, '{"compilerOptions":{"target":"es2020"}}');
+
+      await run(session.apply([strict.task]));
+
+      const [backup] = await listBackups(cwd, 'tsconfig.json');
+      expect(await fs.readFile(backup.backupPath, 'utf-8')).toContain('es2020');
+      expect(await fs.readFile(tsconfig, 'utf-8')).toContain('"strict"');
     });
   });
 });
 
-describe('check-threw bulk apply', () => {
+describe('add <taskId>', () => {
+  test('applies a task that its monorepo scope keeps out of bulk runs', async () => {
+    await withProject(
+      {
+        ...PROJECT_FILES,
+        'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+      },
+      async ({ cwd }) => {
+        const apply = vi.fn(() => Effect.void);
+        mockGetAllTasks.mockImplementationOnce(() => [
+          makeTask({ apply, id: 'mock/package', scope: 'package' }),
+        ]);
+
+        await runCli(addProgram({ cwd, quiet: true, taskId: 'mock/package' }));
+
+        expect(apply).toHaveBeenCalledTimes(1);
+        expect(recordedOutcomes()[0]).toMatchObject({
+          applied: 1,
+          ok: true,
+          taskStatus: 'new',
+        });
+      }
+    );
+  });
+});
+
+describe('failed resolution bulk apply', () => {
   test('add --all applies healthy tasks and reports the check failure', async () => {
     await withProject(PROJECT_FILES, async ({ cwd }) => {
       let boomApplied = false;
@@ -392,23 +365,19 @@ describe('check-threw bulk apply', () => {
                 Effect.promise(() =>
                   fs.writeFile(path.join(cwd, 'good.txt'), 'good')
                 ),
-              check: 'patch',
-              dryRun: () =>
-                Effect.succeed([
-                  { after: 'good', before: null, filepath: 'good.txt' },
-                ]),
+              diffs: [{ after: 'good', before: null, filepath: 'good.txt' }],
               id: 'mock/good',
               label: 'Good',
+              status: 'patch',
             }),
             makeTask({
               apply: () =>
                 Effect.sync(() => {
                   boomApplied = true;
                 }),
-              check: () => Effect.die(new Error('check boom')),
-              dryRun: () => Effect.succeed([]),
               id: 'mock/boom',
               label: 'Boom',
+              resolve: () => Effect.die(new Error('check boom')),
             }),
           ] as never
       );

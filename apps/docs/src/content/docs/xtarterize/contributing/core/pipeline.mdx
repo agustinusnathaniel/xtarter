@@ -33,7 +33,7 @@ Detection stays a plain async function and does not compose Effects; the engine 
 
 Resolution keeps the tasks whose applicability check accepts the profile — a pure filter with no I/O. In a monorepo, it also filters tasks by scope (`root`, `package`, or both); non-monorepo projects skip scope filtering.
 
-Status checks run in parallel. Each task inspects the filesystem and reports one of four statuses:
+The remaining tasks resolve in parallel. Each one reads the project once and returns a status, its diffs, and the dependencies it needs. `list`, `check`, `diff`, and every preview render that result without reading the project again. The status is one of four:
 
 | Status | Meaning | `init` acts | `sync` acts |
 | ------ | ------- | ----------- | ----------- |
@@ -42,7 +42,7 @@ Status checks run in parallel. Each task inspects the filesystem and reports one
 | `skip` | Already conformant | No | No |
 | `conflict` | Changes need explicit approval | Only when selected | Only when selected |
 
-A check that throws is reported as a `conflict` with its error detail instead of failing the whole resolution.
+A task that fails to resolve is reported as a `conflict` with its error, no diffs, and no dependencies. It is never applied, and the other tasks still resolve.
 
 ## Preflight and diagnostics
 
@@ -76,9 +76,9 @@ Object merging alone would discard comments and formatting, so JSON file writes 
 
 The apply engine is the final stage. It plans a task set, backs up modified files, installs dependencies in one batch, runs the tasks, and reports errors.
 
-Planning is side-effect free, so a preview is exact and execution replays the plan unchanged. The plan collects, for the selected tasks:
+Planning is a pure function of resolved tasks: it reads and writes nothing. Before an apply, the session resolves the selected tasks again, so backups cover files edited while a prompt was open. The plan collects, for the selected tasks:
 
-- Each task's status, reusing statuses computed while the session opened
+- Each task's status, and whether the run skips it
 - The diffs for tasks that are not skipped or conflicting
 - The dependencies each runnable task declares
 - The unique file paths in the diffs, which are also the backup set
@@ -94,8 +94,7 @@ Before any file is modified, the engine writes a timestamped copy under `.xtarte
 
 Errors are collected and reported without aborting the run:
 
-- A check that throws becomes a `conflict` with the error message, and the task is skipped.
-- A dry-run failure is reported and the task is skipped without a backup.
+- A task that failed to resolve is reported and never applied or backed up.
 - A failed dependency install is recorded in the result. Tasks that need the missing packages fail individually, while file-only tasks still run.
 - A failed apply is logged with the task id and message, and later tasks continue.
 

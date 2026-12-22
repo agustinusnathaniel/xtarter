@@ -5,6 +5,7 @@ export type {
   TaskChoiceOption,
   TaskChoices,
   TaskDep,
+  TaskResolution,
   TaskScope,
   TaskSearchMeta,
   TaskServices,
@@ -55,11 +56,13 @@ export type { InquiryResult } from '@/inquiry/types.js';
 export { createInvocationGuard } from '@/invocation-guard.js';
 export type { PreflightError } from '@/preflight.js';
 export { runPreflight } from '@/preflight.js';
+export type { ResolvedTask } from '@/resolve.js';
 export {
   failureDetail,
+  resolveFailureMessage,
   resolveProjectTasks,
-  resolveTaskStatuses,
   resolveTasks,
+  selectApplicableTasks,
 } from '@/resolve.js';
 // Persisted task selection from `.xtarterizerc` / the package.json key
 export type { TaskSelectionConfig } from '@/selection.js';

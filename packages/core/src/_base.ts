@@ -48,6 +48,14 @@ export interface TaskDep {
   dev: boolean;
 }
 
+/** What a task would do to the project as it is on disk now. */
+export interface TaskResolution {
+  /** Installed in one batch, across all planned tasks, before any `apply`. */
+  deps: Array<TaskDep>;
+  diffs: Array<FileDiff>;
+  status: TaskStatus;
+}
+
 /** Services a task may require while running. */
 export type TaskServices = ProcessRunner;
 
@@ -81,27 +89,23 @@ export interface TaskChoices {
   restrict: (values: Array<string>) => Task;
 }
 
-/** A task whose methods return effects requiring `TaskServices`. */
+/**
+ * One conformance task. `resolve` is the only question the pipeline asks, so
+ * the status, the preview, and the dependencies always describe the same read.
+ */
 export interface Task extends TaskBase {
+  /**
+   * Write the change. Reads the project again instead of taking a resolution,
+   * because the dependency install edits package.json in between.
+   */
   apply: (
     cwd: string,
     profile: ProjectProfile
   ) => Effect.Effect<void, TaskError, TaskServices>;
-  check: (
-    cwd: string,
-    profile: ProjectProfile
-  ) => Effect.Effect<TaskStatus, TaskError, TaskServices>;
   /** Optional: let interactive runs narrow what `apply` does. */
   choices?: TaskChoices;
-  dryRun: (
+  resolve: (
     cwd: string,
     profile: ProjectProfile
-  ) => Effect.Effect<Array<FileDiff>, TaskError, TaskServices>;
-  /** Optional: declare dependencies needed by this task.
-   * When implemented, the `planTasks`/`executePlan` pipeline batches these
-   * across all tasks into a single install call before running any apply(). */
-  getDeps?: (
-    cwd: string,
-    profile: ProjectProfile
-  ) => Effect.Effect<Array<TaskDep>, TaskError, TaskServices>;
+  ) => Effect.Effect<TaskResolution, TaskError, TaskServices>;
 }

@@ -1,13 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { makeTask } from '@test/helpers/factories.js';
+import { makeResolved } from '@test/helpers/factories.js';
 import { withProject } from '@test/helpers/project.js';
 import { runWith } from '@test/helpers/run.js';
 import type {
   ApplyPlan,
   ApplyResult,
   ProjectProfile,
-  Task,
   TaskDep,
 } from '@xtarterize/core';
 import {
@@ -34,14 +33,6 @@ const TestApplyLayer = Layer.mergeAll(
   Layer.succeed(DepsInstaller, { install: mockInstall })
 );
 
-function runPlan(
-  cwd: string,
-  profile: ProjectProfile,
-  tasks: Array<Task>
-): Promise<ApplyPlan> {
-  return runWith(TestApplyLayer, planTasks({ cwd, profile, tasks }));
-}
-
 function runExecute(
   cwd: string,
   plan: ApplyPlan,
@@ -50,156 +41,47 @@ function runExecute(
   return runWith(TestApplyLayer, executePlan({ cwd, plan, profile }));
 }
 
-interface CheckFailureFlags {
-  boomApplied: boolean;
-  boomDepsCalled: boolean;
-  boomDryRunCalled: boolean;
-  goodApplied: boolean;
-}
-
-function makeCheckFailurePair(flags: CheckFailureFlags): {
-  boomTask: Task;
-  goodTask: Task;
-} {
-  const goodTask = makeTask({
-    apply: () =>
-      Effect.sync(() => {
-        flags.goodApplied = true;
-      }),
-    dryRun: () =>
-      Effect.succeed([{ after: 'good', before: null, filepath: 'good.txt' }]),
-    getDeps: () => Effect.succeed([{ depName: 'good-dep', dev: true }]),
-    id: 'mock/good',
-    label: 'Mock Good',
-  });
-  const boomTask = makeTask({
-    apply: () =>
-      Effect.sync(() => {
-        flags.boomApplied = true;
-      }),
-    check: () => Effect.die(new Error('check boom')),
-    dryRun: () =>
-      Effect.sync(() => {
-        flags.boomDryRunCalled = true;
-        return [{ after: 'boom', before: null, filepath: 'boom.txt' }];
-      }),
-    getDeps: () =>
-      Effect.sync(() => {
-        flags.boomDepsCalled = true;
-        return [{ depName: 'boom-dep', dev: true }];
-      }),
-    id: 'mock/boom',
-    label: 'Mock Boom',
-  });
-  return { boomTask, goodTask };
-}
-
 const projectFiles = { 'package.json': { name: 'test', version: '1.0.0' } };
 
-describe('planTasks', () => {
-  test('plans diffs without writing, backing up, or installing', async () => {
-    await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
-      const mockTask = makeTask({
-        apply: () =>
-          Effect.promise(() =>
-            fs.writeFile(path.join(tmpDir, 'test.txt'), 'hello')
-          ),
-        dryRun: () =>
-          Effect.succeed([
-            { after: 'hello', before: null, filepath: 'test.txt' },
-          ]),
-        getDeps: () => Effect.succeed([{ depName: 'plan-dep', dev: true }]),
-        id: 'mock/plan',
-        label: 'Mock Plan',
-      });
-
-      mockInstall.mockClear();
-      const plan = await runPlan(tmpDir, profile, [mockTask]);
-
-      expect(plan.entries).toHaveLength(1);
-      expect(plan.entries[0]?.skipped).toBe(false);
-      expect(plan.entries[0]?.status).toBe('new');
-      expect(plan.entries[0]?.diffs).toEqual([
-        { after: 'hello', before: null, filepath: 'test.txt' },
-      ]);
-      expect(plan.files).toEqual(['test.txt']);
-      expect(plan.dependencies).toEqual([{ depName: 'plan-dep', dev: true }]);
-
-      // The task plan must not write its target file, create backups, or
-      // install dependencies.
-      await expect(fs.access(path.join(tmpDir, 'test.txt'))).rejects.toThrow();
-      await expect(
-        fs.access(path.join(tmpDir, '.xtarterize', 'backups'))
-      ).rejects.toThrow();
-      expect(mockInstall).not.toHaveBeenCalled();
-    });
-  });
-
-  test('keeps skipped tasks in the plan without diffs or dependency installs', async () => {
-    await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
-      const mockTask = makeTask({
-        check: 'skip',
-        dryRun: () =>
-          Effect.succeed([
-            { after: 'ignored', before: null, filepath: 'ignored.txt' },
-          ]),
-        getDeps: () => Effect.succeed([{ depName: 'skipped-dep', dev: true }]),
-        id: 'mock/plan-skip',
-        label: 'Mock Plan Skip',
-      });
-
-      const plan = await runPlan(tmpDir, profile, [mockTask]);
-
-      expect(plan.entries[0]?.skipped).toBe(true);
-      expect(plan.entries[0]?.diffs).toEqual([]);
-      expect(plan.files).toEqual([]);
-      expect(plan.dependencies).toEqual([]);
-
-      const result = await runExecute(tmpDir, plan, profile);
-      expect(result.skipped).toBe(1);
-      expect(result.applied).toBe(0);
-    });
-  });
-});
+const NEW_FILE = { after: 'hello', before: null, filepath: 'test.txt' };
 
 describe('planTasks', () => {
-  test('skips conflict tasks unless includeConflicts is set', async () => {
-    await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
-      let applied = false;
-      const conflictTask = makeTask({
-        apply: () =>
-          Effect.sync(() => {
-            applied = true;
-          }),
-        check: 'conflict',
-        dryRun: () =>
-          Effect.succeed([
-            { after: 'after', before: 'before', filepath: 'test.txt' },
-          ]),
-        id: 'mock/conflict',
-        label: 'Mock Conflict',
-      });
+  test('collects the files and dependencies of the tasks that run', () => {
+    const plan = planTasks([
+      makeResolved({
+        deps: [{ depName: 'plan-dep', dev: true }],
+        diffs: [NEW_FILE],
+        id: 'mock/first',
+      }),
+      makeResolved({ diffs: [NEW_FILE], id: 'mock/second', status: 'patch' }),
+    ]);
 
-      const skippedPlan = await runPlan(tmpDir, profile, [conflictTask]);
-      const skipped = await runExecute(tmpDir, skippedPlan, profile);
-      expect(skipped.skipped).toBe(1);
-      expect(skipped.applied).toBe(0);
-      expect(applied).toBe(false);
+    expect(plan.entries.map((entry) => entry.skipped)).toEqual([false, false]);
+    expect(plan.entries[0]?.diffs).toEqual([NEW_FILE]);
+    expect(plan.files).toEqual(['test.txt']);
+    expect(plan.dependencies).toEqual([{ depName: 'plan-dep', dev: true }]);
+  });
 
-      const includedPlan = await runWith(
-        TestApplyLayer,
-        planTasks({
-          cwd: tmpDir,
-          includeConflicts: true,
-          profile,
-          tasks: [conflictTask],
-        })
-      );
-      const included = await runExecute(tmpDir, includedPlan, profile);
-      expect(included.skipped).toBe(0);
-      expect(included.applied).toBe(1);
-      expect(applied).toBe(true);
+  test('keeps skipped tasks without their diffs or dependencies', () => {
+    const skipped = makeResolved({
+      deps: [{ depName: 'skipped-dep', dev: true }],
+      diffs: [NEW_FILE],
+      status: 'skip',
     });
+    const plan = planTasks([skipped]);
+
+    expect(plan.entries[0]).toMatchObject({ diffs: [], skipped: true });
+    expect(plan.files).toEqual([]);
+    expect(plan.dependencies).toEqual([]);
+  });
+
+  test('skips conflicts unless includeConflicts is set', () => {
+    const conflict = makeResolved({ diffs: [NEW_FILE], status: 'conflict' });
+
+    expect(planTasks([conflict]).files).toEqual([]);
+    expect(planTasks([conflict], { includeConflicts: true }).files).toEqual([
+      'test.txt',
+    ]);
   });
 });
 
@@ -208,28 +90,23 @@ describe('executePlan', () => {
     await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
       await fs.writeFile(path.join(tmpDir, 'test.txt'), 'before');
 
-      const mockTask = makeTask({
-        apply: () =>
-          Effect.promise(() =>
-            fs.writeFile(path.join(tmpDir, 'test.txt'), 'after')
-          ),
-        check: 'patch',
-        dryRun: () =>
-          Effect.succeed([
-            { after: 'after', before: 'before', filepath: 'test.txt' },
-          ]),
-        id: 'mock/plan-exec',
-        label: 'Mock Plan Exec',
-      });
-
-      const plan = await runPlan(tmpDir, profile, [mockTask]);
-      expect(plan.files).toEqual(['test.txt']);
+      const plan = planTasks([
+        makeResolved({
+          apply: () =>
+            Effect.promise(() =>
+              fs.writeFile(path.join(tmpDir, 'test.txt'), 'after')
+            ),
+          diffs: [{ after: 'after', before: 'before', filepath: 'test.txt' }],
+          status: 'patch',
+        }),
+        makeResolved({ id: 'mock/skipped', status: 'skip' }),
+      ]);
 
       const result = await runExecute(tmpDir, plan, profile);
       expect(result.errors).toHaveLength(0);
       expect(result.applied).toBe(1);
-      expect(result.skipped).toBe(0);
-      expect(result.timing?.tasks).toHaveLength(1);
+      expect(result.skipped).toBe(1);
+      expect(result.timing?.tasks.map((task) => task.checkMs)).toEqual([1, 1]);
 
       const manifest = JSON.parse(
         await fs.readFile(
@@ -251,82 +128,52 @@ describe('executePlan', () => {
       ).resolves.toBe('after');
     });
   });
-});
 
-describe('executePlan', () => {
-  test('reports per-entry apply errors and continues with remaining entries', async () => {
+  test('reports a failed apply and continues with the remaining entries', async () => {
     await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
-      const failingTask = makeTask({
-        apply: () => Effect.die(new Error('entry failure')),
-        id: 'mock/plan-fail',
-        label: 'Plan Fail',
-      });
-      let goodApplied = false;
-      const goodTask = makeTask({
-        apply: () =>
-          Effect.sync(() => {
-            goodApplied = true;
-          }),
-        id: 'mock/plan-good',
-        label: 'Plan Good',
-      });
-
-      const plan = await runPlan(tmpDir, profile, [failingTask, goodTask]);
+      const goodApply = vi.fn(() => Effect.void);
+      const plan = planTasks([
+        makeResolved({
+          apply: () => Effect.die(new Error('entry failure')),
+          id: 'mock/plan-fail',
+        }),
+        makeResolved({ apply: goodApply, id: 'mock/plan-good' }),
+      ]);
       const result = await runExecute(tmpDir, plan, profile);
 
       expect(result.applied).toBe(1);
-      expect(result.errors).toHaveLength(1);
-      expect(result.errors[0]).toContain('mock/plan-fail');
-      expect(result.errors[0]).toContain('entry failure');
-      expect(goodApplied).toBe(true);
-
-      const failedEntry = plan.entries.find(
-        (entry) => entry.task.id === 'mock/plan-fail'
-      );
-      const goodEntry = plan.entries.find(
-        (entry) => entry.task.id === 'mock/plan-good'
-      );
-      expect(failedEntry?.applyError).toContain('entry failure');
-      expect(goodEntry?.applyError).toBeUndefined();
+      expect(result.errors).toEqual(['mock/plan-fail: entry failure']);
+      expect(goodApply).toHaveBeenCalledTimes(1);
     });
   });
 });
 
 describe('executePlan', () => {
-  test('reports per-entry dry-run errors and excludes the entry from the plan', async () => {
+  test('reports a failed resolution and never applies it', async () => {
     await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
-      const failingTask = makeTask({
-        dryRun: () => Effect.die(new Error('dryRun boom')),
-        getDeps: () => Effect.succeed([{ depName: 'failed-dep', dev: true }]),
-        id: 'mock/plan-dryrun-fail',
-        label: 'Plan Dry Run Fail',
-      });
-
-      const plan = await runPlan(tmpDir, profile, [failingTask]);
-
-      expect(plan.entries[0]?.dryRunError).toContain('dryRun boom');
-      expect(plan.files).toEqual([]);
-      expect(plan.dependencies).toEqual([]);
-
+      const boomApply = vi.fn(() => Effect.void);
+      const plan = planTasks(
+        [
+          makeResolved({ id: 'mock/good' }),
+          makeResolved({ apply: boomApply, error: 'boom', id: 'mock/boom' }),
+        ],
+        { includeConflicts: true }
+      );
       const result = await runExecute(tmpDir, plan, profile);
-      expect(result.errors).toContain('mock/plan-dryrun-fail: dryRun boom');
+
+      expect(boomApply).not.toHaveBeenCalled();
+      expect(result.applied).toBe(1);
+      expect(result.skipped).toBe(0);
+      expect(result.errors).toEqual(['Failed to check mock/boom: boom']);
     });
   });
 
   test('surfaces batch install failure in ApplyResult.errors', async () => {
     await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
-      let applied = false;
-      const mockTask = makeTask({
-        apply: () =>
-          Effect.sync(() => {
-            applied = true;
-          }),
-        getDeps: () => Effect.succeed([{ depName: 'broken-dep', dev: true }]),
-        id: 'mock/install-fail',
-        label: 'Mock Install Fail',
-      });
-
-      const plan = await runPlan(tmpDir, profile, [mockTask]);
+      const apply = vi.fn(() => Effect.void);
+      const plan = planTasks([
+        makeResolved({ apply, deps: [{ depName: 'broken-dep', dev: true }] }),
+      ]);
       mockInstall.mockReturnValueOnce(
         Effect.fail(new DepsInstallError({ message: 'install exploded' }))
       );
@@ -341,58 +188,7 @@ describe('executePlan', () => {
         )
       ).toBe(true);
       // The install failure must not stop the task from applying.
-      expect(applied).toBe(true);
-    });
-  });
-});
-
-describe('planTasks', () => {
-  test('excludes check-threw tasks from runnable while keeping healthy tasks plannable', async () => {
-    await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
-      const flags: CheckFailureFlags = {
-        boomApplied: false,
-        boomDepsCalled: false,
-        boomDryRunCalled: false,
-        goodApplied: false,
-      };
-      const { boomTask, goodTask } = makeCheckFailurePair(flags);
-
-      const plan = await runWith(
-        TestApplyLayer,
-        planTasks({
-          cwd: tmpDir,
-          includeConflicts: true,
-          profile,
-          tasks: [goodTask, boomTask],
-        })
-      );
-
-      const goodEntry = plan.entries.find(
-        (entry) => entry.task.id === 'mock/good'
-      );
-      const boomEntry = plan.entries.find(
-        (entry) => entry.task.id === 'mock/boom'
-      );
-
-      expect(goodEntry?.skipped).toBe(false);
-      expect(goodEntry?.diffs).toEqual([
-        { after: 'good', before: null, filepath: 'good.txt' },
-      ]);
-      expect(boomEntry?.checkError).toContain('check boom');
-      expect(boomEntry?.diffs).toEqual([]);
-      expect(flags.boomDryRunCalled).toBe(false);
-      expect(plan.files).toEqual(['good.txt']);
-      expect(plan.dependencies).toEqual([{ depName: 'good-dep', dev: true }]);
-
-      const result = await runExecute(tmpDir, plan, profile);
-      expect(flags.goodApplied).toBe(true);
-      expect(flags.boomApplied).toBe(false);
-      expect(result.applied).toBe(1);
-      expect(
-        result.errors.some(
-          (error) => error.includes('mock/boom') && error.includes('check boom')
-        )
-      ).toBe(true);
+      expect(apply).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -2,10 +2,11 @@ import type {
   DiagnosticCheck,
   InquiryResult,
   ProjectProfile,
+  ResolvedTask,
   ResolveTiming,
-  Task,
   TaskStatus,
 } from '@xtarterize/core';
+import { resolveFailureMessage } from '@xtarterize/core';
 
 import type { SessionOutcome } from '@/session.js';
 import { formatTimingJson } from '@/utils/timing-display.js';
@@ -18,37 +19,28 @@ export interface TaskJson {
   status: TaskStatus;
 }
 
-export function formatTaskList(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>,
-  checkErrors?: ReadonlyMap<string, string>
-): Array<TaskJson> {
-  return tasks.map((task) => {
-    const checkError = checkErrors?.get(task.id);
-    return {
-      ...(checkError === undefined ? {} : { checkError }),
-      group: task.group,
-      id: task.id,
-      label: task.label,
-      status: statuses.get(task.id) ?? 'new',
-    };
-  });
+export function formatTaskList(tasks: Array<ResolvedTask>): Array<TaskJson> {
+  return tasks.map(({ error, status, task }) => ({
+    ...(error === undefined ? {} : { checkError: error }),
+    group: task.group,
+    id: task.id,
+    label: task.label,
+    status,
+  }));
 }
 
 interface CheckResultOptions {
-  checkErrors?: ReadonlyMap<string, string>;
   diagnostics: Array<DiagnosticCheck>;
-  statuses: Map<string, TaskStatus>;
-  tasks: Array<Task>;
+  tasks: Array<ResolvedTask>;
   timing?: ResolveTiming;
 }
 
-export function countCheckSummary(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>
-): { conformant: number; total: number } {
+export function countCheckSummary(tasks: Array<ResolvedTask>): {
+  conformant: number;
+  total: number;
+} {
   return {
-    conformant: tasks.filter((t) => statuses.get(t.id) === 'skip').length,
+    conformant: tasks.filter((entry) => entry.status === 'skip').length,
     total: tasks.length,
   };
 }
@@ -62,14 +54,12 @@ export function computeCheckOk(
 }
 
 export function formatCheckResult(options: CheckResultOptions): string {
-  const { checkErrors, tasks, statuses, diagnostics, timing } = options;
-  const summary = countCheckSummary(tasks, statuses);
+  const { tasks, diagnostics, timing } = options;
+  const summary = countCheckSummary(tasks);
   const errors = [
-    ...(checkErrors
-      ? [...checkErrors].map(
-          ([taskId, detail]) => `Failed to check ${taskId}: ${detail}`
-        )
-      : []),
+    ...tasks
+      .filter((entry) => entry.error !== undefined)
+      .map(resolveFailureMessage),
     ...diagnostics
       .filter((diagnostic) => diagnostic.status === 'fail')
       .map((diagnostic) => diagnostic.message),
@@ -79,21 +69,19 @@ export function formatCheckResult(options: CheckResultOptions): string {
     errors,
     ok: computeCheckOk(summary, diagnostics),
     summary,
-    tasks: formatTaskList(tasks, statuses, checkErrors),
+    tasks: formatTaskList(tasks),
     ...(timing ? { timing } : {}),
   });
 }
 
 interface ListResultOptions {
-  checkErrors?: ReadonlyMap<string, string>;
   profile: ProjectProfile;
-  statuses: Map<string, TaskStatus>;
-  tasks: Array<Task>;
+  tasks: Array<ResolvedTask>;
   timing?: ResolveTiming;
 }
 
 export function formatListResult(options: ListResultOptions): string {
-  const { checkErrors, profile, tasks, statuses, timing } = options;
+  const { profile, tasks, timing } = options;
   return JSON.stringify({
     errors: [],
     ok: true,
@@ -103,7 +91,7 @@ export function formatListResult(options: ListResultOptions): string {
       packageManager: profile.packageManager,
       typescript: profile.typescript,
     },
-    tasks: formatTaskList(tasks, statuses, checkErrors),
+    tasks: formatTaskList(tasks),
     ...(timing ? { timing } : {}),
   });
 }

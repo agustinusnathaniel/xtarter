@@ -2,9 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type {
   DiagnosticCheck,
+  ResolvedTask,
   ResolveTiming,
-  Task,
-  TaskStatus,
 } from '@xtarterize/core';
 import { logSuccess, pc, runDiagnostics, statusTag } from '@xtarterize/core';
 
@@ -57,17 +56,16 @@ export const checkCommand = cliCommand({
     }
     const { groups } = diagnostics;
     const ctx = session.runtime;
-    const { checkErrors, statuses, tasks, timing } = session;
+    const { tasks, timing } = session;
     const badgeToStdout = args.badge === '-';
     const allDiagnostics = groups.flatMap((group) => group.checks);
-    const { conformant, total } = countCheckSummary(tasks, statuses);
+    const { conformant, total } = countCheckSummary(tasks);
     if (!computeCheckOk({ conformant, total }, allDiagnostics)) {
       process.exitCode = 1;
     }
     emitAnnotations({
       annotations: Boolean(args.annotations),
       diagnostics: allDiagnostics,
-      statuses,
       tasks,
     });
     await handleBadgeOutput({
@@ -78,11 +76,9 @@ export const checkCommand = cliCommand({
     });
     renderCheckSummary({
       badgeToStdout,
-      checkErrors,
       conformant,
       ctx,
       diagnostics: allDiagnostics,
-      statuses,
       tasks,
       timing,
       total,
@@ -93,15 +89,14 @@ export const checkCommand = cliCommand({
 function emitAnnotations(options: {
   annotations: boolean;
   diagnostics: Array<DiagnosticCheck>;
-  statuses: Map<string, TaskStatus>;
-  tasks: Array<Task>;
+  tasks: Array<ResolvedTask>;
 }) {
-  const { annotations, diagnostics, statuses, tasks } = options;
+  const { annotations, diagnostics, tasks } = options;
   const isGitHubActions = process.env.GITHUB_ACTIONS === 'true';
   if (!(annotations || isGitHubActions)) {
     return;
   }
-  const annotationOutput = formatCheckAnnotations(tasks, statuses, diagnostics);
+  const annotationOutput = formatCheckAnnotations(tasks, diagnostics);
   if (annotationOutput) {
     process.stderr.write(`${annotationOutput}\n`);
   }
@@ -138,43 +133,28 @@ async function handleBadgeOutput(options: {
 }
 
 function renderCheckSummary(options: {
-  checkErrors: ReadonlyMap<string, string>;
   ctx: RuntimeContext;
-  tasks: Array<Task>;
-  statuses: Map<string, TaskStatus>;
+  tasks: Array<ResolvedTask>;
   diagnostics: Array<DiagnosticCheck>;
   timing: ResolveTiming;
   conformant: number;
   total: number;
   badgeToStdout: boolean;
 }) {
-  const {
-    checkErrors,
-    ctx,
-    tasks,
-    statuses,
-    diagnostics,
-    timing,
-    conformant,
-    total,
-    badgeToStdout,
-  } = options;
+  const { ctx, tasks, diagnostics, timing, conformant, total, badgeToStdout } =
+    options;
   if (ctx.format === 'json') {
-    console.log(
-      formatCheckResult({ checkErrors, diagnostics, statuses, tasks, timing })
-    );
+    console.log(formatCheckResult({ diagnostics, tasks, timing }));
     return;
   }
   const auditStream = badgeToStdout ? process.stderr : process.stdout;
   if (!ctx.quiet) {
     auditStream.write('\n');
     auditStream.write(`${pc.bold('Conformance audit')}\n\n`);
-    for (const task of tasks) {
-      const status = statuses.get(task.id) ?? 'new';
+    for (const { error, status, task } of tasks) {
       const icon = taskStatusIcon(status, true);
-      const checkError = checkErrors.get(task.id);
       auditStream.write(
-        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}${checkError === undefined ? '' : ` ${pc.red('check failed')}`}\n`
+        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}${error === undefined ? '' : ` ${pc.red('check failed')}`}\n`
       );
     }
     auditStream.write('\n');

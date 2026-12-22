@@ -50,17 +50,11 @@ describe('defineTask failure labeling', () => {
       },
     });
 
-    await expect(run(task.check('/tmp', profile))).rejects.toThrow(
-      'defineTask.check failed: Error: targets-boom'
-    );
-    await expect(run(task.dryRun('/tmp', profile))).rejects.toThrow(
-      'defineTask.dryRun failed: Error: targets-boom'
+    await expect(run(task.resolve('/tmp', profile))).rejects.toThrow(
+      'defineTask.resolve failed: Error: targets-boom'
     );
     await expect(run(task.apply('/tmp', profile))).rejects.toThrow(
       'defineTask.apply failed: Error: targets-boom'
-    );
-    await expect(run(task.getDeps('/tmp', profile))).rejects.toThrow(
-      'defineTask.getDeps failed: Error: targets-boom'
     );
   });
 

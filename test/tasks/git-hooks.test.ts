@@ -4,7 +4,7 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 const huskyFiles = {
@@ -30,7 +30,7 @@ describe('gitHooksTask', () => {
     await withProject(
       { 'package.json': { name: 'hooks-test', scripts: {} } },
       async ({ cwd, profile }) => {
-        const diffs = await run(gitHooksTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(gitHooksTask, cwd, profile);
         const filepaths = diffs.map((d) => d.filepath);
         expect(filepaths).toContain('.husky/commit-msg');
         expect(filepaths).toContain('.husky/prepare-commit-msg');
@@ -42,8 +42,10 @@ describe('gitHooksTask', () => {
 
   test('uses turbo pre-push for turbo monorepos', async () => {
     const profile = await fixtureProfile('monorepo-turbo');
-    const diffs = await run(
-      gitHooksTask.dryRun(fixtureDir('monorepo-turbo'), profile)
+    const diffs = await diffsOf(
+      gitHooksTask,
+      fixtureDir('monorepo-turbo'),
+      profile
     );
     const prePush = diffs.find((d) => d.filepath.includes('pre-push'));
     expect(prePush?.after).toContain('pnpm run check:turbo');
@@ -62,7 +64,7 @@ describe('gitHooksTask', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const status = await run(gitHooksTask.check(cwd, profile));
+        const status = await statusOf(gitHooksTask, cwd, profile);
         expect(status).toBe('patch');
       }
     );
@@ -75,7 +77,7 @@ describe('gitHooksTask', () => {
         'package.json': { name: 'hooks-test', scripts: {} },
       },
       async ({ cwd, profile }) => {
-        const status = await run(gitHooksTask.check(cwd, profile));
+        const status = await statusOf(gitHooksTask, cwd, profile);
         expect(status).toBe('patch');
       }
     );
@@ -85,7 +87,7 @@ describe('gitHooksTask', () => {
     await withProject(
       { 'package.json': { name: 'hooks-test', scripts: {} } },
       async ({ cwd, profile }) => {
-        const diffs = await run(gitHooksTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(gitHooksTask, cwd, profile);
         const prepareCommitMsg = diffs.find((d) =>
           d.filepath.includes('prepare-commit-msg')
         );
@@ -108,7 +110,7 @@ describe('gitHooksTask', () => {
           },
         },
         async ({ cwd, profile }) => {
-          const diffs = await run(gitHooksTask.dryRun(cwd, profile));
+          const diffs = await diffsOf(gitHooksTask, cwd, profile);
           const prepareCommitMsg = diffs.find((d) =>
             d.filepath.includes('prepare-commit-msg')
           );

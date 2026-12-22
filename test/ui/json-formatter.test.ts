@@ -14,7 +14,6 @@ describe('json-formatter envelope', () => {
     const parsed = JSON.parse(
       formatCheckResult({
         diagnostics: [{ message: 'boom', name: 'tool', status: 'fail' }],
-        statuses: new Map(),
         tasks: [],
       })
     ) as { errors: Array<string>; ok: boolean };
@@ -25,7 +24,7 @@ describe('json-formatter envelope', () => {
 
   test('check result emits an empty errors array on success', () => {
     const parsed = JSON.parse(
-      formatCheckResult({ diagnostics: [], statuses: new Map(), tasks: [] })
+      formatCheckResult({ diagnostics: [], tasks: [] })
     ) as { errors: Array<string>; ok: boolean };
 
     expect(parsed.ok).toBe(true);
@@ -41,7 +40,6 @@ describe('json-formatter envelope', () => {
           packageManager: 'pnpm',
           typescript: true,
         },
-        statuses: new Map(),
         tasks: [],
       })
     ) as { errors: Array<string>; ok: boolean };

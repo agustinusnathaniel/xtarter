@@ -74,7 +74,6 @@ const searchTasks: Array<{
 
 const mockTasks = searchTasks.map((task) =>
   makeTask({
-    check: 'new',
     group: task.group,
     id: task.id,
     label: task.label,
@@ -86,7 +85,6 @@ const mockTasks = searchTasks.map((task) =>
 );
 
 const taskNoMeta = makeTask({
-  check: 'new',
   group: 'Example',
   id: 'example/no-meta',
   label: 'Example task without metadata',

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { defineTask } from '@tasks/factory/define-task.js';
 import { withProject } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, run, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 const readPackageJson = (cwd: string): Promise<string> =>
@@ -28,7 +28,7 @@ describe('package.json owner', () => {
   test('the previewed change equals the bytes written by apply', async () => {
     await withProject({}, async ({ cwd, profile }) => {
       await writePackageJson(cwd, '{\n  "name": "example"\n}\n');
-      const [diff] = await run(scriptsTask.dryRun(cwd, profile));
+      const [diff] = await diffsOf(scriptsTask, cwd, profile);
 
       await run(scriptsTask.apply(cwd, profile));
       await expect(readPackageJson(cwd)).resolves.toBe(diff?.after);
@@ -66,7 +66,7 @@ describe('package.json owner', () => {
       await run(scriptsTask.apply(cwd, profile));
       const afterFirst = await readPackageJson(cwd);
 
-      expect(await run(scriptsTask.check(cwd, profile))).toBe('skip');
+      expect(await statusOf(scriptsTask, cwd, profile)).toBe('skip');
       await run(scriptsTask.apply(cwd, profile));
       await expect(readPackageJson(cwd)).resolves.toBe(afterFirst);
     });
@@ -75,7 +75,7 @@ describe('package.json owner', () => {
   test('an external write between preview and apply survives', async () => {
     await withProject({}, async ({ cwd, profile }) => {
       await writePackageJson(cwd, '{\n  "name": "example"\n}\n');
-      await run(scriptsTask.dryRun(cwd, profile));
+      await diffsOf(scriptsTask, cwd, profile);
       await writePackageJson(
         cwd,
         '{\n  "name": "example",\n  "devDependencies": { "new-dep": "^1.0.0" }\n}\n'

@@ -16,7 +16,7 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { depsOf, diffsOf, run, statusOf } from '@test/helpers/run.js';
 import type { ProjectProfile } from '@xtarterize/core';
 import { describe, expect } from 'vite-plus/test';
 
@@ -46,7 +46,7 @@ describe('oxlint config validation', () => {
   test('generated oxlint.config.ts extends @xtarter/config by default', async () => {
     const testDir = fixtureDir('vite-plus-no-lint');
     const profile = await standaloneProfile('vite-plus-no-lint');
-    const diffs = await run(oxlintTask.dryRun(testDir, profile));
+    const diffs = await diffsOf(oxlintTask, testDir, profile);
     const configFile = diffs.find((d) => d.filepath === 'oxlint.config.ts');
     if (!configFile) {
       throw new Error('Expected oxlint.config.ts diff to exist');
@@ -65,7 +65,7 @@ describe('oxlint config validation', () => {
     expect(configFile.after).toContain('jsPlugins: landmines.jsPlugins');
     expect(configFile.after).not.toContain('ultracite');
     expect(configFile.after).not.toContain('rules');
-    const deps = await run(oxlintTask.getDeps(testDir, profile));
+    const deps = await depsOf(oxlintTask, testDir, profile);
     expect(deps.map((dep) => dep.depName)).toEqual(
       expect.arrayContaining(['@xtarter/config', '@interfere/landmines'])
     );
@@ -76,7 +76,7 @@ describe('oxlint ejected config', () => {
   test('ejected oxlint.config.ts has expected imports and rules', async () => {
     const testDir = fixtureDir('vite-plus-no-lint');
     const profile = await standaloneProfile('vite-plus-no-lint');
-    const diffs = await run(ejectedOxlintTask.dryRun(testDir, profile));
+    const diffs = await diffsOf(ejectedOxlintTask, testDir, profile);
     const configFile = diffs.find((d) => d.filepath === 'oxlint.config.ts');
     if (!configFile) {
       throw new Error('Expected oxlint.config.ts diff to exist');
@@ -97,14 +97,14 @@ describe('oxlint ejected config', () => {
     expect(content).toContain('overrides');
     expect(content).toContain('"*.test.ts"');
     expect(content).toContain('"@typescript-eslint/no-explicit-any"');
-    const deps = await run(ejectedOxlintTask.getDeps(testDir, profile));
+    const deps = await depsOf(ejectedOxlintTask, testDir, profile);
     expect(deps.map((dep) => dep.depName)).not.toContain('@xtarter/config');
   });
 
   test('generated oxlint.config.json preserves existing settings', async () => {
     const testDir = fixtureDir('vite-plus-oxlint');
     const profile = await standaloneProfile('vite-plus-oxlint');
-    const diffs = await run(oxlintTask.dryRun(testDir, profile));
+    const diffs = await diffsOf(oxlintTask, testDir, profile);
     const configFile = diffs.find((d) => d.filepath === 'oxlint.config.json');
     if (!configFile) {
       throw new Error('Expected oxlint.config.json diff to exist');
@@ -132,7 +132,7 @@ describe('oxlint ejected layers', () => {
   test('ejected config extends the detected presets, then landmines', async () => {
     const testDir = fixtureDir('vite-plus-no-lint');
     const profile = await standaloneProfile('vite-plus-no-lint');
-    const diffs = await run(ejectedOxlintTask.dryRun(testDir, profile));
+    const diffs = await diffsOf(ejectedOxlintTask, testDir, profile);
     const configFile = diffs.find((d) => d.filepath === 'oxlint.config.ts');
 
     if (!configFile) {
@@ -163,10 +163,10 @@ export default defineConfig({
         'package.json': vitePlusPackage,
       },
       async ({ cwd, profile }) => {
-        await expect(run(oxlintTask.check(cwd, profile))).resolves.not.toBe(
+        await expect(statusOf(oxlintTask, cwd, profile)).resolves.not.toBe(
           'conflict'
         );
-        const diffs = await run(oxlintTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(oxlintTask, cwd, profile);
         expect(diffs.every((d) => !d.after.includes('ultracite'))).toBe(true);
       }
     );
@@ -189,10 +189,8 @@ export default defineConfig({
         },
       },
       async ({ cwd, profile }) => {
-        await expect(run(oxlintTask.check(cwd, profile))).resolves.toBe(
-          'patch'
-        );
-        const [diff] = await run(oxlintTask.dryRun(cwd, profile));
+        await expect(statusOf(oxlintTask, cwd, profile)).resolves.toBe('patch');
+        const [diff] = await diffsOf(oxlintTask, cwd, profile);
         expect(diff.after).toContain(
           'import react from "@xtarter/config/oxlint/react"'
         );
@@ -200,7 +198,7 @@ export default defineConfig({
         expect(diff.after).toContain('"no-alert": "off"');
         // landmines is only part of new configs, never added by upkeep.
         expect(diff.after).not.toContain('landmines');
-        const deps = await run(oxlintTask.getDeps(cwd, profile));
+        const deps = await depsOf(oxlintTask, cwd, profile);
         expect(deps.map((dep) => dep.depName)).not.toContain(
           '@interfere/landmines'
         );
@@ -219,9 +217,9 @@ export default defineConfig({ extends: [core] });
         'package.json': vitePlusPackage,
       },
       async ({ cwd, profile }) => {
-        const diffs = await run(oxlintTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(oxlintTask, cwd, profile);
         expect(diffs).toEqual([]);
-        const deps = await run(oxlintTask.getDeps(cwd, profile));
+        const deps = await depsOf(oxlintTask, cwd, profile);
         expect(deps.map((dep) => dep.depName)).not.toContain('@xtarter/config');
       }
     );
@@ -232,7 +230,7 @@ describe('oxfmt config validation', () => {
   test('generated oxfmt.config.ts spreads @xtarter/config by default', async () => {
     const testDir = fixtureDir('vite-plus-no-lint');
     const profile = await standaloneProfile('vite-plus-no-lint');
-    const diffs = await run(oxfmtTask.dryRun(testDir, profile));
+    const diffs = await diffsOf(oxfmtTask, testDir, profile);
     const configFile = diffs.find((d) => d.filepath === 'oxfmt.config.ts');
     if (!configFile) {
       throw new Error('Expected oxfmt.config.ts diff to exist');
@@ -246,7 +244,7 @@ describe('oxfmt config validation', () => {
   test('ejected oxfmt.config.ts has expected imports and options', async () => {
     const testDir = fixtureDir('vite-plus-no-lint');
     const profile = await standaloneProfile('vite-plus-no-lint');
-    const diffs = await run(ejectedOxfmtTask.dryRun(testDir, profile));
+    const diffs = await diffsOf(ejectedOxfmtTask, testDir, profile);
     const configFile = diffs.find((d) => d.filepath === 'oxfmt.config.ts');
 
     if (!configFile) {
@@ -270,7 +268,7 @@ export default { ...xtarter, printWidth: 100 };
         'package.json': vitePlusPackage,
       },
       async ({ cwd, profile }) => {
-        const diffs = await run(oxfmtTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(oxfmtTask, cwd, profile);
         expect(diffs).toEqual([]);
       }
     );
@@ -287,7 +285,7 @@ export default { ...xtarter, printWidth: 100 };
         },
       },
       async ({ cwd, profile }) => {
-        await expect(run(oxfmtTask.check(cwd, profile))).resolves.toBe(
+        await expect(statusOf(oxfmtTask, cwd, profile)).resolves.toBe(
           'conflict'
         );
       }
@@ -313,7 +311,7 @@ describe('Vite+ lint and fmt blocks', () => {
     await withProject(
       { 'package.json': vitePlusPackage },
       async ({ cwd, profile }) => {
-        const [lint] = await run(oxlintTask.dryRun(cwd, profile));
+        const [lint] = await diffsOf(oxlintTask, cwd, profile);
         expect(lint.filepath).toBe('vite.config.ts');
         expect(lint.before).toBeNull();
         expect(lint.after).toContain("from 'vite-plus'");
@@ -327,7 +325,7 @@ describe('Vite+ lint and fmt blocks', () => {
           'extends: [xtarterCore, xtarterLandmines]'
         );
         expect(lint.after).toContain('jsPlugins: xtarterLandmines.jsPlugins');
-        const deps = await run(oxlintTask.getDeps(cwd, profile));
+        const deps = await depsOf(oxlintTask, cwd, profile);
         expect(deps.map((dep) => dep.depName)).toEqual(
           expect.arrayContaining(['@xtarter/config', '@interfere/landmines'])
         );
@@ -345,9 +343,7 @@ describe('Vite+ lint and fmt blocks', () => {
         'vite.config.ts': viteConfigWithPlugin,
       },
       async ({ cwd, profile }) => {
-        await expect(run(oxlintTask.check(cwd, profile))).resolves.toBe(
-          'patch'
-        );
+        await expect(statusOf(oxlintTask, cwd, profile)).resolves.toBe('patch');
         await run(oxlintTask.apply(cwd, profile));
         await run(oxfmtTask.apply(cwd, profile));
         const config = await readViteConfig(cwd);
@@ -363,8 +359,8 @@ describe('Vite+ lint and fmt blocks', () => {
         );
         expect(config).toContain('...xtarterFmt');
 
-        await expect(run(oxlintTask.dryRun(cwd, profile))).resolves.toEqual([]);
-        await expect(run(oxfmtTask.dryRun(cwd, profile))).resolves.toEqual([]);
+        await expect(diffsOf(oxlintTask, cwd, profile)).resolves.toEqual([]);
+        await expect(diffsOf(oxfmtTask, cwd, profile)).resolves.toEqual([]);
       }
     );
   });
@@ -391,8 +387,8 @@ describe('Vite+ ejected blocks', () => {
         expect(config).not.toContain('@xtarter/config');
 
         // Without --eject, an ejected block stays ejected.
-        await expect(run(oxlintTask.dryRun(cwd, profile))).resolves.toEqual([]);
-        const deps = await run(oxfmtTask.getDeps(cwd, profile));
+        await expect(diffsOf(oxlintTask, cwd, profile)).resolves.toEqual([]);
+        const deps = await depsOf(oxfmtTask, cwd, profile);
         expect(deps.map((dep) => dep.depName)).not.toContain('@xtarter/config');
       }
     );
@@ -416,10 +412,8 @@ export default defineConfig({
 `,
       },
       async ({ cwd, profile }) => {
-        await expect(run(oxlintTask.check(cwd, profile))).resolves.toBe(
-          'patch'
-        );
-        const [diff] = await run(oxlintTask.dryRun(cwd, profile));
+        await expect(statusOf(oxlintTask, cwd, profile)).resolves.toBe('patch');
+        const [diff] = await diffsOf(oxlintTask, cwd, profile);
         expect(diff.after).toContain('extends: [xtarterCore, xtarterReact]');
         expect(diff.after).toContain("'no-alert': 'off'");
         expect(diff.after).not.toContain('landmines');
@@ -437,7 +431,7 @@ export default defineConfig({ fmt: { printWidth: 100 } });
 `,
       },
       async ({ cwd, profile }) => {
-        await expect(run(oxfmtTask.check(cwd, profile))).resolves.toBe(
+        await expect(statusOf(oxfmtTask, cwd, profile)).resolves.toBe(
           'conflict'
         );
       }

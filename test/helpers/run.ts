@@ -4,9 +4,13 @@ import type { PrompterShape } from '@xtarterize/app/ui/prompter.js';
 import { Prompter } from '@xtarterize/app/ui/prompter.js';
 import type {
   CommandResult,
+  FileDiff,
   ProcessError,
   ProcessRunOptions,
+  ProjectProfile,
+  Task,
   TaskDep,
+  TaskStatus,
 } from '@xtarterize/core';
 import { DepsInstaller, ProcessRunner } from '@xtarterize/core';
 import { Effect, Layer } from 'effect';
@@ -26,6 +30,33 @@ export function run<A, E>(
   effect: Effect.Effect<A, E, TestServices>
 ): Promise<A> {
   return Effect.runPromise(Effect.provide(effect, TestLayer));
+}
+
+/** Resolve a task and read only its status. */
+export async function statusOf(
+  task: Task,
+  cwd: string,
+  profile: ProjectProfile
+): Promise<TaskStatus> {
+  return (await run(task.resolve(cwd, profile))).status;
+}
+
+/** Resolve a task and read only its diffs. */
+export async function diffsOf(
+  task: Task,
+  cwd: string,
+  profile: ProjectProfile
+): Promise<Array<FileDiff>> {
+  return (await run(task.resolve(cwd, profile))).diffs;
+}
+
+/** Resolve a task and read only its dependencies. */
+export async function depsOf(
+  task: Task,
+  cwd: string,
+  profile: ProjectProfile
+): Promise<Array<TaskDep>> {
+  return (await run(task.resolve(cwd, profile))).deps;
 }
 
 /** Run a program with a per-test layer, e.g. a stub `DepsInstaller`. */

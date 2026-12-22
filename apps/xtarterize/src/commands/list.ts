@@ -19,30 +19,26 @@ export const listCommand = cliCommand({
     if (!session) {
       return;
     }
-    const { checkErrors, profile, runtime, statuses, tasks, timing } = session;
+    const { profile, runtime, tasks, timing } = session;
 
     if (runtime.format === 'json') {
-      console.log(
-        formatListResult({ checkErrors, profile, statuses, tasks, timing })
-      );
+      console.log(formatListResult({ profile, tasks, timing }));
       return;
     }
 
     let currentGroup = '';
 
-    for (const task of tasks) {
+    for (const { error, status, task } of tasks) {
       if (task.group !== currentGroup) {
         currentGroup = task.group;
         console.log('');
         console.log(pc.bold(currentGroup));
       }
 
-      const status = statuses.get(task.id) ?? 'new';
       const icon = taskStatusIcon(status);
-      const checkError = checkErrors.get(task.id);
 
       console.log(
-        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}${checkError === undefined ? '' : ` ${pc.red('check failed')}`}`
+        `  ${icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}${error === undefined ? '' : ` ${pc.red('check failed')}`}`
       );
     }
 

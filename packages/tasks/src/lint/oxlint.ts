@@ -1,16 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { ProjectProfile } from '@xtarterize/core';
+import type { ProjectProfile, Task } from '@xtarterize/core';
 import {
   appendConfigArrayImports,
   mergeJson,
   parseJsonc,
 } from '@xtarterize/patchers';
 
-import type {
-  DefinedTask,
-  TargetPolicy,
-  TaskTarget,
-} from '@/factory/define-task.js';
+import type { TargetPolicy, TaskTarget } from '@/factory/define-task.js';
 import { defineTask } from '@/factory/define-task.js';
 import type { LintTaskOptions } from '@/lint/config-form.js';
 import {
@@ -150,7 +146,7 @@ function configTargets(standalone: string): Array<string> {
   ];
 }
 
-export function createOxlintTask(options: LintTaskOptions = {}): DefinedTask {
+export function createOxlintTask(options: LintTaskOptions = {}): Task {
   const standalone: TaskTarget = {
     ...OXLINT_FILE,
     kind: 'text',
@@ -199,7 +195,7 @@ function renderOxfmt(existing: string | null, options: LintTaskOptions) {
   return renderOxfmtTsConfig();
 }
 
-export function createOxfmtTask(options: LintTaskOptions = {}): DefinedTask {
+export function createOxfmtTask(options: LintTaskOptions = {}): Task {
   const standalone: TaskTarget = {
     ...OXFMT_FILE,
     kind: 'text',

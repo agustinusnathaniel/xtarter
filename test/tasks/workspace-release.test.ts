@@ -8,7 +8,7 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, run, statusOf } from '@test/helpers/run.js';
 import { withTempDir } from '@test/helpers/temp.js';
 import { detectProject } from '@xtarterize/core';
 import { describe, expect } from 'vite-plus/test';
@@ -92,8 +92,10 @@ describe('pnpmWorkspaceTask', () => {
 
   test('skips when pnpm-workspace.yaml already exists', async () => {
     const profile = await fixtureProfile('monorepo-turbo');
-    const status = await run(
-      pnpmWorkspaceTask.check(fixtureDir('monorepo-turbo'), profile)
+    const status = await statusOf(
+      pnpmWorkspaceTask,
+      fixtureDir('monorepo-turbo'),
+      profile
     );
     expect(status).toBe('skip');
   });
@@ -111,8 +113,8 @@ describe('pnpmWorkspaceTask', () => {
       await fs.mkdir(path.join(tmpDir, 'packages'), { recursive: true });
       await fs.mkdir(path.join(tmpDir, 'apps'), { recursive: true });
       const profile = await detectProject(tmpDir);
-      expect(await run(pnpmWorkspaceTask.check(tmpDir, profile))).toBe('new');
-      const diffs = await run(pnpmWorkspaceTask.dryRun(tmpDir, profile));
+      expect(await statusOf(pnpmWorkspaceTask, tmpDir, profile)).toBe('new');
+      const diffs = await diffsOf(pnpmWorkspaceTask, tmpDir, profile);
       expect(diffs.length).toBe(1);
       expect(diffs[0].filepath).toBe('pnpm-workspace.yaml');
       expect(diffs[0].before).toBeNull();
@@ -126,7 +128,7 @@ describe('pnpmWorkspaceTask', () => {
     await withProject(
       { 'package.json': { name: 'single-test' }, 'pnpm-lock.yaml': '' },
       async ({ cwd, profile }) => {
-        const diffs = await run(pnpmWorkspaceTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(pnpmWorkspaceTask, cwd, profile);
         expect(diffs.length).toBe(1);
         expect(diffs[0].filepath).toBe('pnpm-workspace.yaml');
         expect(diffs[0].before).toBeNull();
@@ -142,8 +144,8 @@ describe('pnpmWorkspaceTask', () => {
   for (const [name, content] of skipWorkspaceCases) {
     test(name, async () => {
       await withPnpmProject(async ({ cwd, profile }) => {
-        expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('skip');
-        expect(await run(pnpmWorkspaceTask.dryRun(cwd, profile))).toEqual([]);
+        expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('skip');
+        expect(await diffsOf(pnpmWorkspaceTask, cwd, profile)).toEqual([]);
         await expect(readWorkspace(cwd)).resolves.toBe(content);
       }, content);
     });
@@ -176,14 +178,14 @@ describe('pnpmWorkspaceTask', () => {
       '',
     ].join('\n');
     await withPnpmProject(async ({ cwd, profile }) => {
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('patch');
-      const diffs = await run(pnpmWorkspaceTask.dryRun(cwd, profile));
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('patch');
+      const diffs = await diffsOf(pnpmWorkspaceTask, cwd, profile);
       expect(diffs[0].after).toBe(expected);
       await run(pnpmWorkspaceTask.apply(cwd, profile));
       await expect(readWorkspace(cwd)).resolves.toBe(expected);
       // Idempotency: the patched file is satisfied on the next check.
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('skip');
-      expect(await run(pnpmWorkspaceTask.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('skip');
+      expect(await diffsOf(pnpmWorkspaceTask, cwd, profile)).toEqual([]);
     }, content);
   });
 });
@@ -209,7 +211,7 @@ describe('pnpmWorkspaceTask', () => {
       '',
     ].join('\n');
     await withPnpmProject(async ({ cwd, profile }) => {
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('patch');
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('patch');
       await run(pnpmWorkspaceTask.apply(cwd, profile));
       await expect(readWorkspace(cwd)).resolves.toBe(expected);
     }, content);
@@ -243,7 +245,7 @@ describe('pnpmWorkspaceTask', () => {
   for (const [name, content] of conflictWorkspaceCases) {
     test(name, async () => {
       await withPnpmProject(async ({ cwd, profile }) => {
-        expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe(
+        expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe(
           'conflict'
         );
         await expect(readWorkspace(cwd)).resolves.toBe(content);
@@ -256,11 +258,11 @@ describe('pnpmWorkspaceTask', () => {
     const expected =
       "packages:\r\n  - 'apps/*'\r\n  - 'packages/*'\r\ncatalog:\r\n  react: ^19.0.0\r\n";
     await withPnpmProject(async ({ cwd, profile }) => {
-      const diffs = await run(pnpmWorkspaceTask.dryRun(cwd, profile));
+      const diffs = await diffsOf(pnpmWorkspaceTask, cwd, profile);
       expect(diffs[0].after).toBe(expected);
       await run(pnpmWorkspaceTask.apply(cwd, profile));
       await expect(readWorkspace(cwd)).resolves.toBe(expected);
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('skip');
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('skip');
     }, content);
   });
 
@@ -270,14 +272,14 @@ describe('pnpmWorkspaceTask', () => {
       '\n'
     );
     await withPnpmProject(async ({ cwd, profile }) => {
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('patch');
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('patch');
       await run(pnpmWorkspaceTask.apply(cwd, profile));
       const applied = await readWorkspace(cwd);
       expect(applied).toBe(expected);
       // `check` only returns `skip` when the file parses and both globs are
       // separate sequence items.
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('skip');
-      expect(await run(pnpmWorkspaceTask.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('skip');
+      expect(await diffsOf(pnpmWorkspaceTask, cwd, profile)).toEqual([]);
     }, content);
   });
 });
@@ -289,12 +291,12 @@ describe('pnpmWorkspaceTask', () => {
       '\n'
     );
     await withPnpmProject(async ({ cwd, profile }) => {
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('patch');
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('patch');
       await run(pnpmWorkspaceTask.apply(cwd, profile));
       const applied = await readWorkspace(cwd);
       expect(applied).toBe(expected);
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('skip');
-      expect(await run(pnpmWorkspaceTask.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('skip');
+      expect(await diffsOf(pnpmWorkspaceTask, cwd, profile)).toEqual([]);
     }, content);
   });
 
@@ -308,10 +310,10 @@ describe('pnpmWorkspaceTask', () => {
       '',
     ].join('\n');
     await withPnpmProject(async ({ cwd, profile }) => {
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('patch');
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('patch');
       await run(pnpmWorkspaceTask.apply(cwd, profile));
       await expect(readWorkspace(cwd)).resolves.toBe(expected);
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('skip');
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('skip');
     }, content);
   });
 
@@ -321,8 +323,8 @@ describe('pnpmWorkspaceTask', () => {
     const content = ['onlyBuiltDependencies:', '  - esbuild', ''].join('\n');
     await withPnpmProject(async ({ cwd, profile }) => {
       expect(profile.monorepo).toBe(false);
-      expect(await run(pnpmWorkspaceTask.check(cwd, profile))).toBe('skip');
-      expect(await run(pnpmWorkspaceTask.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(pnpmWorkspaceTask, cwd, profile)).toBe('skip');
+      expect(await diffsOf(pnpmWorkspaceTask, cwd, profile)).toEqual([]);
       await expect(readWorkspace(cwd)).resolves.toBe(content);
     }, content);
   });
@@ -337,7 +339,7 @@ describe('pnpmWorkspaceTask', () => {
       const next = await detectProject(cwd);
       expect(next.monorepo).toBe(false);
       expect(next.workspaceRoot).toBe(false);
-      expect(await run(pnpmWorkspaceTask.check(cwd, next))).toBe('skip');
+      expect(await statusOf(pnpmWorkspaceTask, cwd, next)).toBe('skip');
     });
   });
 });

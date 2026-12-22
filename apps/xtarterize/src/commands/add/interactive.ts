@@ -1,10 +1,8 @@
-import { logWarn } from '@xtarterize/core';
+import type { ResolvedTask, Task } from '@xtarterize/core';
+import { logWarn, resolveFailureMessage } from '@xtarterize/core';
 import { Effect } from 'effect';
 
-import type {
-  RunInteractiveOptions,
-  TaskWithStatus,
-} from '@/commands/add/types.js';
+import type { RunInteractiveOptions } from '@/commands/add/types.js';
 import type { CliError, CliServices } from '@/runtime.js';
 import type { CommandSession } from '@/session.js';
 import { displayDiffs } from '@/ui/diff-display.js';
@@ -17,19 +15,20 @@ import { isActionableStatus } from '@/utils/display.js';
 function confirmSelected(options: {
   includeConflicts: boolean;
   jsonMode: boolean;
-  selected: Array<TaskWithStatus>;
+  selected: Array<ResolvedTask>;
   session: CommandSession;
-}): Effect.Effect<Array<TaskWithStatus> | null, CliError, CliServices> {
+}): Effect.Effect<Array<ResolvedTask> | null, CliError, CliServices> {
   return Effect.gen(function* () {
     const { includeConflicts, jsonMode, selected, session } = options;
     const prompter = yield* Prompter;
-    const confirmed: Array<TaskWithStatus> = [];
+    const confirmed: Array<ResolvedTask> = [];
 
     for (const entry of selected) {
-      const plan = yield* session.plan({
-        includeConflicts,
-        tasks: [entry.task],
-      });
+      // A failed task cannot apply; the outcome reports its error.
+      if (entry.error !== undefined) {
+        continue;
+      }
+      const plan = session.plan([entry], { includeConflicts });
       if (!jsonMode) {
         displayDiffs(
           mergeFileDiffs(plan.entries[0]?.diffs ?? []),
@@ -52,51 +51,28 @@ function confirmSelected(options: {
 }
 
 function reportEmptyOutcome(session: CommandSession, message: string): void {
-  const checkErrors = session.checkErrorMessages;
+  const errors = session.failedTasks.map(resolveFailureMessage);
   session.reportOutcome(
-    checkErrors.length > 0
-      ? session.blocked(message, { errors: checkErrors })
+    errors.length > 0
+      ? session.blocked(message, { errors })
       : session.empty(message)
-  );
-}
-
-/**
- * Filter the `--all` selection: a check-threw task carries status 'conflict'
- * with the real failure in `checkErrors` (see `runSingleTask` upfront check).
- * Exclude those IDs so `--all --include-conflicts` never presents them as
- * applicable conflicts; `session.plan` would drop them post-hoc and
- * `executeConfirmed` still reports them via `includeCheckErrors`.
- */
-function filterAllSelection(
-  tasksWithStatus: Array<TaskWithStatus>,
-  includeConflicts: boolean,
-  checkErrors: ReadonlyMap<string, string>
-): Array<TaskWithStatus> {
-  return tasksWithStatus.filter(
-    (entry) =>
-      !checkErrors.has(entry.task.id) &&
-      isActionableStatus(entry.status, includeConflicts)
   );
 }
 
 /** Warn about skipped tasks so check failures stay distinct from conflicts. */
 function warnSkippedBulk(
-  tasksWithStatus: Array<TaskWithStatus>,
-  includeConflicts: boolean,
-  checkErrors: ReadonlyMap<string, string>
+  session: CommandSession,
+  includeConflicts: boolean
 ): void {
-  const checkFailedIds = tasksWithStatus
-    .filter((entry) => checkErrors.has(entry.task.id))
-    .map((entry) => entry.task.id);
-  if (checkFailedIds.length > 0) {
-    logWarn(`Tasks with failed checks skipped: ${checkFailedIds.join(', ')}`);
+  const { failedTasks, tasks } = session;
+  if (failedTasks.length > 0) {
+    const ids = failedTasks.map((entry) => entry.task.id);
+    logWarn(`Tasks with failed checks skipped: ${ids.join(', ')}`);
   }
-  // `checkErrors` IDs also carry status 'conflict'; only real conflicts
-  // belong in the generic skip hint so check failures stay distinct.
   if (
     !includeConflicts &&
-    tasksWithStatus.some(
-      (entry) => entry.status === 'conflict' && !checkErrors.has(entry.task.id)
+    tasks.some(
+      (entry) => entry.status === 'conflict' && entry.error === undefined
     )
   ) {
     logWarn(
@@ -106,10 +82,10 @@ function warnSkippedBulk(
 }
 
 function executeConfirmed(options: {
-  confirmed: Array<TaskWithStatus>;
+  confirmed: Array<Task>;
   includeConflicts: boolean;
   recordTiming: boolean;
-  selected: Array<TaskWithStatus>;
+  selected: Array<ResolvedTask>;
   session: CommandSession;
 }): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
@@ -117,14 +93,11 @@ function executeConfirmed(options: {
       options;
     // One apply for the whole confirmed selection: one backup set and one run
     // manifest, so `undo` restores the entire `add`.
-    const outcome = yield* session.apply(
-      confirmed.map((entry) => entry.task),
-      {
-        includeCheckErrors: true,
-        includeConflicts,
-        recordTiming,
-      }
-    );
+    const outcome = yield* session.apply(confirmed, {
+      includeAllFailures: true,
+      includeConflicts,
+      recordTiming,
+    });
     // Declined tasks count as skipped, alongside apply-time skips.
     session.reportOutcome({
       ...outcome,
@@ -133,22 +106,16 @@ function executeConfirmed(options: {
   });
 }
 
-/** Build task statuses, gate on a terminal, and resolve the selection. */
+/** Gate on a terminal, then resolve the selection. */
 export function selectTasksToApply(options: {
   allFlag: boolean | undefined;
   includeConflicts: boolean;
   jsonMode: boolean;
   session: CommandSession;
-}): Effect.Effect<Array<TaskWithStatus> | null, CliError, CliServices> {
+}): Effect.Effect<Array<ResolvedTask> | null, CliError, CliServices> {
   return Effect.gen(function* () {
     const { allFlag, includeConflicts, jsonMode, session } = options;
-    const { runtime } = session;
-    const tasksWithStatus: Array<TaskWithStatus> = session.tasks.map(
-      (task) => ({
-        status: session.statuses.get(task.id) ?? 'new',
-        task,
-      })
-    );
+    const { runtime, tasks } = session;
 
     if (runtime.quiet && !allFlag) {
       reportEmptyOutcome(
@@ -158,24 +125,19 @@ export function selectTasksToApply(options: {
       return null;
     }
 
-    let selected: Array<TaskWithStatus> | null;
+    let selected: Array<ResolvedTask> | null;
     if (allFlag) {
-      selected = filterAllSelection(
-        tasksWithStatus,
-        includeConflicts,
-        session.checkErrors
+      selected = tasks.filter(
+        (entry) =>
+          entry.error === undefined &&
+          isActionableStatus(entry.status, includeConflicts)
       );
     } else {
-      const selectedIds = yield* selectTasksGrouped(
-        tasksWithStatus,
-        session.checkErrors
-      );
+      const selectedIds = yield* selectTasksGrouped(tasks);
       selected =
         selectedIds === null
           ? null
-          : tasksWithStatus.filter((entry) =>
-              selectedIds.includes(entry.task.id)
-            );
+          : tasks.filter((entry) => selectedIds.includes(entry.task.id));
     }
     if (selected === null) {
       session.reportOutcome(session.cancelled());
@@ -187,32 +149,10 @@ export function selectTasksToApply(options: {
     }
 
     if (allFlag && !jsonMode) {
-      warnSkippedBulk(tasksWithStatus, includeConflicts, session.checkErrors);
+      warnSkippedBulk(session, includeConflicts);
     }
 
     return selected;
-  });
-}
-
-function narrowConfirmed(options: {
-  confirmed: Array<TaskWithStatus>;
-  session: CommandSession;
-}): Effect.Effect<Array<TaskWithStatus> | null, CliError, CliServices> {
-  return Effect.gen(function* () {
-    const { confirmed, session } = options;
-    const refined = yield* refineTaskChoices(
-      confirmed.map((entry) => entry.task),
-      session.runtime.cwd,
-      session.profile
-    );
-    if (refined === null) {
-      return null;
-    }
-    const byId = new Map(refined.map((task) => [task.id, task] as const));
-    return confirmed.flatMap((entry) => {
-      const task = byId.get(entry.task.id);
-      return task === undefined ? [] : [{ ...entry, task }];
-    });
   });
 }
 
@@ -242,23 +182,22 @@ export function runInteractive(
       return;
     }
 
-    let confirmed: Array<TaskWithStatus> | null = selected;
+    let confirmed = selected.map((entry) => entry.task);
     if (!allFlag) {
-      confirmed = yield* confirmSelected({
+      const accepted = yield* confirmSelected({
         includeConflicts,
         jsonMode,
         selected,
         session,
       });
-    }
-    if (confirmed === null) {
-      session.reportOutcome(session.cancelled());
-      return;
-    }
-
-    let narrowed = confirmed;
-    if (!allFlag) {
-      const refined = yield* narrowConfirmed({ confirmed, session });
+      const refined =
+        accepted === null
+          ? null
+          : yield* refineTaskChoices(
+              accepted.map((entry) => entry.task),
+              runtime.cwd,
+              session.profile
+            );
       if (refined === null) {
         session.reportOutcome(session.cancelled());
         return;
@@ -267,11 +206,11 @@ export function runInteractive(
         reportEmptyOutcome(session, 'No tasks selected');
         return;
       }
-      narrowed = refined;
+      confirmed = refined;
     }
 
     yield* executeConfirmed({
-      confirmed: narrowed,
+      confirmed,
       includeConflicts,
       recordTiming,
       selected,

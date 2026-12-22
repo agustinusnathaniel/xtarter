@@ -4,7 +4,7 @@ import { releaseWorkflowTask } from '@tasks/ci/release.js';
 import { catVersionTask } from '@tasks/release/cat-version.js';
 import { renderReleaseWorkflow } from '@tasks/templates/workflows/release-yml.js';
 import { fixtureProfile, withProject } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 describe('catVersionTask', () => {
@@ -27,8 +27,8 @@ describe('catVersionTask', () => {
         ),
       },
       async ({ cwd, profile }) => {
-        const status = await run(catVersionTask.check(cwd, profile));
-        const diffs = await run(catVersionTask.dryRun(cwd, profile));
+        const status = await statusOf(catVersionTask, cwd, profile);
+        const diffs = await diffsOf(catVersionTask, cwd, profile);
         const pkgDiff = diffs.find((d) => d.filepath === 'package.json');
 
         expect(status).toBe('patch');
@@ -102,7 +102,7 @@ describe('releaseWorkflowTask', () => {
           rendered
         );
 
-        const status = await run(releaseWorkflowTask.check(cwd, profile));
+        const status = await statusOf(releaseWorkflowTask, cwd, profile);
         expect(status).toBe('skip');
       }
     );
@@ -134,7 +134,7 @@ jobs:
         'package.json': JSON.stringify({ name: 'test-pkg', private: true }),
       },
       async ({ cwd, profile }) => {
-        const status = await run(releaseWorkflowTask.check(cwd, profile));
+        const status = await statusOf(releaseWorkflowTask, cwd, profile);
         expect(status).toBe('patch');
       }
     );
@@ -164,7 +164,7 @@ jobs:
         'package.json': JSON.stringify({ name: 'test-pkg', private: true }),
       },
       async ({ cwd, profile }) => {
-        const status = await run(releaseWorkflowTask.check(cwd, profile));
+        const status = await statusOf(releaseWorkflowTask, cwd, profile);
         expect(status).toBe('conflict');
       }
     );

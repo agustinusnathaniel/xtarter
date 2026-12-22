@@ -5,14 +5,16 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, run } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 describe('npmrcTask', () => {
   test('returns expected content in dryRun', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const diffs = await run(
-      npmrcTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const diffs = await diffsOf(
+      npmrcTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     expect(diffs[0].filepath).toBe('.npmrc');
     expect(diffs[0].after).toContain('save-exact=true');
@@ -32,8 +34,10 @@ describe('npmrcTask', () => {
 describe('lintStagedTask', () => {
   test('uses biome check by default in dryRun', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const diffs = await run(
-      lintStagedTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const diffs = await diffsOf(
+      lintStagedTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     const diff = diffs.find((d) => d.filepath === '.lintstagedrc.json');
     expect(diff?.after).toContain('biome check');
@@ -48,7 +52,7 @@ describe('lintStagedTask', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const diffs = await run(lintStagedTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(lintStagedTask, cwd, profile);
         const diff = diffs.find((d) => d.filepath === '.lintstagedrc.json');
         expect(diff?.after).toContain('ultracite fix');
       }
