@@ -44,7 +44,7 @@ An action reports a status and runs a side effect without producing a file diff,
 
 ### Dependencies
 
-Dependencies are part of the resolution. A task can declare a fixed list or compute one from the resolved status and diffs, so it only requests a package when the run needs it. The apply plan installs everything in one batch before any task runs.
+Dependencies are part of the resolution. A task can declare a fixed list or compute one from its pending diffs, so it only requests a package when the run needs it. The apply plan installs everything in one batch before any task runs.
 
 ### package.json ownership
 

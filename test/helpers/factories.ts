@@ -33,7 +33,7 @@ export function makeTask(options: MakeTaskOptions = {}): Task {
     id: options.id ?? 'mock/task',
     label: options.label ?? 'Mock Task',
     resolve: options.resolve ?? (() => Effect.succeed({ deps, diffs, status })),
-    scope: options.scope,
+    scope: options.scope ?? 'both',
     searchMeta:
       options.searchMeta ??
       (options.configTargets

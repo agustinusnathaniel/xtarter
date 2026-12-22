@@ -35,23 +35,11 @@ export function selectApplicableTasks(
   profile: ProjectProfile,
   allTasks: Array<Task>
 ): Array<Task> {
-  return allTasks.filter((task) => {
-    if (!task.applicable(profile)) {
-      return false;
-    }
-
-    if (profile.monorepo) {
-      const scope = task.scope ?? 'both';
-      if (profile.workspaceRoot && scope === 'package') {
-        return false;
-      }
-      if (!profile.workspaceRoot && scope === 'root') {
-        return false;
-      }
-    }
-
-    return true;
-  });
+  const excluded = profile.workspaceRoot ? 'package' : 'root';
+  return allTasks.filter(
+    (task) =>
+      task.applicable(profile) && !(profile.monorepo && task.scope === excluded)
+  );
 }
 
 export function failureDetail(cause: Cause.Cause<unknown>): string {

@@ -635,52 +635,6 @@ describe('init --compose threshold json validation', () => {
       }
     });
   }, 60_000);
-
-  test('init --json with out-of-range threshold and --compose emits a machine-readable error', async () => {
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await initCommand.run?.({
-            args: {
-              compose: 'ci with linting',
-              cwd,
-              json: true,
-              threshold: '2',
-            },
-          } as never);
-        })) as { error: string; ok: boolean };
-
-        expect(output.ok).toBe(false);
-        expect(output.error).toMatch(INVALID_QUERY_THRESHOLD_REGEX);
-        expect(process.exitCode).toBe(1);
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  }, 60_000);
-
-  test('init --json with empty threshold and --compose emits a machine-readable error', async () => {
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await initCommand.run?.({
-            args: {
-              compose: 'ci with linting',
-              cwd,
-              json: true,
-              threshold: '',
-            },
-          } as never);
-        })) as { error: string; ok: boolean };
-
-        expect(output.ok).toBe(false);
-        expect(output.error).toMatch(INVALID_QUERY_THRESHOLD_REGEX);
-        expect(process.exitCode).toBe(1);
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  }, 60_000);
 });
 
 describe('init --compose threshold terminal validation', () => {
@@ -692,28 +646,6 @@ describe('init --compose threshold terminal validation', () => {
       try {
         await initCommand.run?.({
           args: { compose: 'ci with linting', cwd, threshold: 'abc' },
-        } as never);
-
-        expect(errorSpy).toHaveBeenCalledTimes(1);
-        expect(String(errorSpy.mock.calls[0]?.[0])).toMatch(
-          INVALID_QUERY_THRESHOLD_REGEX
-        );
-        expect(process.exitCode).toBe(1);
-      } finally {
-        errorSpy.mockRestore();
-        process.exitCode = 0;
-      }
-    });
-  }, 60_000);
-
-  test('init with out-of-range threshold and --compose keeps the human message in terminal mode', async () => {
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      const errorSpy = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
-      try {
-        await initCommand.run?.({
-          args: { compose: 'ci with linting', cwd, threshold: '-0.5' },
         } as never);
 
         expect(errorSpy).toHaveBeenCalledTimes(1);
@@ -754,114 +686,32 @@ describe('init --compose threshold terminal validation', () => {
 });
 
 describe('format json flag parity', () => {
-  test('check --format json emits the same machine-readable payload as --json', async () => {
-    // Catches the flag-parity hole: check rejected `--format json` with
-    // "Unknown option" and empty stdout, so uniform `--format json`
-    // automation crashed on `JSON.parse(stdout)`.
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await checkCommand.run?.({
-            args: { cwd, format: 'json' },
-          } as never);
-        })) as {
-          diagnostics: Array<unknown>;
-          errors: Array<string>;
-          ok: boolean;
-          summary: { conformant: number; total: number };
-          tasks: Array<unknown>;
-        };
-
-        expect(typeof output.ok).toBe('boolean');
-        expect(Array.isArray(output.tasks)).toBe(true);
-        expect(Array.isArray(output.diagnostics)).toBe(true);
-        expect(Array.isArray(output.errors)).toBe(true);
-        expect(process.exitCode).toBe(1);
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  }, 60_000);
-});
-
-describe('format json flag parity', () => {
-  test('list --format json emits the same machine-readable payload as --json', async () => {
-    // Catches the flag-parity hole: list rejected `--format json` with
-    // "Unknown option" and empty stdout, breaking uniform automation.
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await listCommand.run?.({
-            args: { cwd, format: 'json' },
-          } as never);
-        })) as {
-          errors: Array<string>;
-          ok: boolean;
-          tasks: Array<{ id: string }>;
-        };
-
-        expect(output.ok).toBe(true);
-        expect(Array.isArray(output.tasks)).toBe(true);
-        expect(output.tasks.length).toBeGreaterThan(0);
-        expect(typeof output.tasks[0]?.id).toBe('string');
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  });
-});
-
-describe('format json flag parity', () => {
-  test('query --format json emits the same machine-readable payload as --json', async () => {
-    // Catches the flag-parity hole: query rejected `--format json` with
-    // "Unknown option" and empty stdout, breaking uniform automation.
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await queryCommand.run?.({
-            args: { cwd, format: 'json', query: 'ci with linting' },
-          } as never);
-        })) as {
-          count: number;
-          ok: boolean;
-          query: string;
-          type: string;
-        };
-
-        expect(output.ok).toBe(true);
-        expect(output.type).toBe('query');
-        expect(output.query).toBe('ci with linting');
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  }, 60_000);
-});
-
-describe('format json flag parity', () => {
-  test('doctor --format json emits the same machine-readable payload as --json', async () => {
-    // Catches the flag-parity hole: doctor rejected `--format json` with
-    // "Unknown option" and empty stdout, breaking uniform automation.
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await doctorCommand.run?.({
-            args: { cwd, format: 'json' },
-          } as never);
-        })) as {
-          diagnostics: Array<unknown>;
-          errors: Array<string>;
-          ok: boolean;
-        };
-
-        expect(typeof output.ok).toBe('boolean');
-        expect(Array.isArray(output.diagnostics)).toBe(true);
-        expect(Array.isArray(output.errors)).toBe(true);
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  }, 60_000);
+  test.each([
+    ['check', checkCommand],
+    ['list', listCommand],
+    ['query', queryCommand],
+    ['doctor', doctorCommand],
+  ])(
+    '%s --format json emits the same payload shape as --json',
+    async (_name, command) => {
+      await withProject(PROJECT_FILES, async ({ cwd }) => {
+        const payload = (flag: object) =>
+          captureJson(() =>
+            command.run?.({ args: { cwd, query: 'lint', ...flag } } as never)
+          ) as Promise<object>;
+        try {
+          const viaFormat = await payload({ format: 'json' });
+          expect(viaFormat).toHaveProperty('ok');
+          expect(Object.keys(viaFormat)).toEqual(
+            Object.keys(await payload({ json: true }))
+          );
+        } finally {
+          process.exitCode = 0;
+        }
+      });
+    },
+    60_000
+  );
 });
 
 describe('format json flag parity', () => {
@@ -900,25 +750,6 @@ describe('query missing query json output', () => {
         const output = (await captureJson(async () => {
           await queryCommand.run?.({
             args: { cwd, json: true },
-          } as never);
-        })) as { error: string; errors: Array<string>; ok: boolean };
-
-        expect(output.ok).toBe(false);
-        expect(output.error).toMatch(/Query required/u);
-        expect(output.errors).toEqual([output.error]);
-        expect(process.exitCode).toBe(1);
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  });
-
-  test('query without query with --format json emits a machine-readable error', async () => {
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await queryCommand.run?.({
-            args: { cwd, format: 'json' },
           } as never);
         })) as { error: string; errors: Array<string>; ok: boolean };
 

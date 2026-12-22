@@ -1,25 +1,21 @@
 import type { ArgsDef, ParsedArgs } from 'citty';
 import { defineCommand } from 'citty';
-import { Effect } from 'effect';
+import type { Effect } from 'effect';
 
+import type { CliError, CliServices } from '@/runtime.js';
 import { runCliProgram } from '@/runtime.js';
-
-type CliProgram<A> = (
-  args: A
-) => Parameters<typeof runCliProgram>[0] | Promise<void>;
 
 interface CliCommandOptions<T extends ArgsDef> {
   args: T;
   description: string;
   name: string;
-  program: CliProgram<ParsedArgs<T>>;
+  program: (args: ParsedArgs<T>) => Effect.Effect<void, CliError, CliServices>;
 }
 
 /**
  * Thin citty wrapper for command programs: `defineCommand` owns parsing and
- * help, `runCliProgram` owns the Effect runtime edge, and an async handler
- * keeps its own control flow. Command-specific policy stays in the program
- * (ADR 030).
+ * help, and `runCliProgram` owns the Effect runtime edge. Command-specific
+ * policy stays in the program (ADR 030).
  */
 export function cliCommand<const T extends ArgsDef>(
   options: CliCommandOptions<T>
@@ -29,13 +25,10 @@ export function cliCommand<const T extends ArgsDef>(
     args,
     meta: { description, name },
     run: async ({ args: parsed }) => {
-      const result = program(parsed);
-      const jsonMode =
-        (parsed as { format?: unknown; json?: unknown }).format === 'json' ||
-        (parsed as { format?: unknown; json?: unknown }).json === true;
-      await (Effect.isEffect(result)
-        ? runCliProgram(result, { jsonMode })
-        : result);
+      const { format, json } = parsed as { format?: unknown; json?: unknown };
+      await runCliProgram(program(parsed), {
+        jsonMode: format === 'json' || json === true,
+      });
     },
   });
 }

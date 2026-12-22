@@ -1,13 +1,22 @@
-import type { ResolvedTask } from '@xtarterize/core';
+import type { ResolvedTask, TaskStatus } from '@xtarterize/core';
 import { Effect } from 'effect';
 
 import type { PromptError } from '@/ui/prompter.js';
 import { Prompter } from '@/ui/prompter.js';
-import { defaultSelectedIds, statusHint } from '@/utils/display.js';
+import { defaultSelectedIds } from '@/utils/display.js';
+
+const STATUS_HINTS: Record<TaskStatus, string> = {
+  conflict: 'conflict',
+  new: 'new file',
+  patch: 'needs update',
+  skip: 'up to date',
+};
 
 /** Failed checks stay distinct from real conflicts, which share the status. */
 function hintFor(entry: ResolvedTask): string {
-  return entry.error === undefined ? statusHint(entry.status) : 'check failed';
+  return entry.error === undefined
+    ? STATUS_HINTS[entry.status]
+    : 'check failed';
 }
 
 /** Resolve selected task IDs, or `null` when the user cancels the prompt. */
@@ -38,9 +47,8 @@ export function buildGroupedOptions(
     if (!groups[group]) {
       groups[group] = [];
     }
-    const hint = hintFor(entry);
     groups[group].push({
-      label: `${entry.task.label} (${entry.task.id})${hint ? ` - ${hint}` : ''}`,
+      label: `${entry.task.label} (${entry.task.id}) - ${hintFor(entry)}`,
       value: entry.task.id,
     });
   }

@@ -171,7 +171,7 @@ export interface RecordingDepsInstaller {
 
 /**
  * Create a recording `DepsInstaller` stub: records requested batches so the
- * getDeps batching contract stays observable, but skips nypm/pnpm spawn and
+ * one-batch contract stays observable, but skips nypm/pnpm spawn and
  * network. File writes still run, so apply outcomes stay identical.
  */
 export function recordingDepsInstaller(): RecordingDepsInstaller {

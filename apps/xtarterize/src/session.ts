@@ -51,7 +51,6 @@ export interface SessionOutcome {
   applied: number;
   applyTiming?: ApplyTiming;
   diffs: Array<FileDiff>;
-  dryRunFailures?: number;
   errors: Array<string>;
   hint?: string;
   kind: SessionOutcomeKind;
@@ -83,8 +82,6 @@ export interface SessionApplyOptions {
   includeAllFailures?: boolean;
   includeConflicts?: boolean;
   recordTiming?: boolean;
-  taskId?: string;
-  taskStatus?: SessionTaskOutcome;
 }
 
 interface SessionContext {
@@ -97,9 +94,8 @@ interface SessionContext {
 }
 
 /**
- * Owns one command lifecycle: open the project, resolve its tasks, preview or
- * apply a selection, and report the outcome. `reportOutcome` delegates to the terminal/JSON reporter and fails the
- * process when the outcome reports errors.
+ * Owns one command lifecycle: preview or apply a selection of the project's
+ * resolved tasks, and report the outcome.
  */
 export class CommandSession {
   readonly allTasks: Array<Task>;
@@ -110,36 +106,13 @@ export class CommandSession {
   readonly tasks: Array<ResolvedTask>;
   readonly timing: ResolveTiming;
 
-  private constructor(context: SessionContext) {
+  constructor(context: SessionContext) {
     this.allTasks = context.allTasks;
     this.profile = context.profile;
     this.runtime = context.runtime;
     this.selection = context.selection;
     this.tasks = context.tasks;
     this.timing = context.timing;
-  }
-
-  /** Discover and resolve tasks for an already opened runtime. */
-  static open(
-    runtime: RuntimeContext,
-    orderTasks: SessionOpenOptions['orderTasks']
-  ): Effect.Effect<CommandSession, TaskError, ProcessRunner> {
-    return Effect.gen(function* () {
-      const discovered = getAllTasks({
-        ejectLintConfigs: runtime.ejectLintConfigs,
-      });
-      const tasks = orderTasks ? orderTasks(discovered, runtime) : discovered;
-      const resolved = yield* resolveProjectTasks(runtime.cwd, tasks);
-      const selection = yield* loadSelectionConfig(runtime.cwd);
-      return new CommandSession({
-        allTasks: tasks,
-        profile: resolved.profile,
-        runtime,
-        selection,
-        tasks: resolved.tasks,
-        timing: resolved.timing,
-      });
-    });
   }
 
   /** Applicable tasks whose resolution failed. */
@@ -179,7 +152,6 @@ export class CommandSession {
     return {
       applied: 0,
       diffs,
-      dryRunFailures: errors.length,
       errors,
       kind: 'dry-run',
       ok: diffs.length === 0 && errors.length === 0,
@@ -219,27 +191,11 @@ export class CommandSession {
         errors: result.errors,
         kind: 'apply' as const,
         ok: result.errors.length === 0,
-        recordTiming: options.recordTiming === true,
+        recordTiming: options.recordTiming,
         skipped: result.skipped,
-        taskId: options.taskId,
-        taskStatus: options.taskStatus,
         timing: this.timing,
       };
     });
-  }
-
-  /** Informational outcome with no writes (skip, not-applicable, no-op). */
-  empty(message: string, details: SessionIdleDetails = {}): SessionOutcome {
-    return this.buildIdleOutcome('empty', message, details);
-  }
-
-  /** Failure outcome with no writes (conflict, missing task, check error). */
-  blocked(message: string, details: SessionIdleDetails = {}): SessionOutcome {
-    return this.buildIdleOutcome('blocked', message, details);
-  }
-
-  cancelled(): SessionOutcome {
-    return this.buildIdleOutcome('cancelled', 'Cancelled');
   }
 
   /** Report an outcome and fail the process when it reports errors. */
@@ -250,32 +206,29 @@ export class CommandSession {
     }
   }
 
-  private buildIdleOutcome(
+  /** Report a run that wrote nothing. Only `blocked` fails the process. */
+  reportIdle(
     kind: 'blocked' | 'cancelled' | 'empty',
     message: string,
     details: SessionIdleDetails = {}
-  ): SessionOutcome {
-    const errors = details.errors ?? (kind === 'blocked' ? [message] : []);
-    return {
+  ): void {
+    this.reportOutcome({
       applied: 0,
       diffs: [],
-      errors,
-      hint: details.hint,
+      errors: kind === 'blocked' ? [message] : [],
       kind,
       message,
       ok: kind !== 'blocked',
       skipped: 0,
-      taskId: details.taskId,
-      taskStatus: details.taskStatus,
       timing: this.timing,
-    };
+      ...details,
+    });
   }
 }
 
 /**
- * Open a session for a command: the runtime (see `openRuntime`), then task
- * discovery and status resolution. Returns null after a reported preflight
- * failure.
+ * Open a session for a command: the runtime (see `openRuntime`), then every
+ * applicable task, resolved. Returns null after a reported open failure.
  */
 export function openSession(
   args: RuntimeArgs,
@@ -283,9 +236,15 @@ export function openSession(
 ): Effect.Effect<CommandSession | null, TaskError, ProcessRunner> {
   return Effect.gen(function* () {
     const runtime = yield* openRuntime(args, options);
-    return runtime
-      ? yield* CommandSession.open(runtime, options.orderTasks)
-      : null;
+    if (!runtime) {
+      return null;
+    }
+    const { ejectLintConfigs } = runtime;
+    const discovered = getAllTasks({ ejectLintConfigs });
+    const allTasks = options.orderTasks?.(discovered, runtime) ?? discovered;
+    const resolved = yield* resolveProjectTasks(runtime.cwd, allTasks);
+    const selection = yield* loadSelectionConfig(runtime.cwd);
+    return new CommandSession({ ...resolved, allTasks, runtime, selection });
   });
 }
 

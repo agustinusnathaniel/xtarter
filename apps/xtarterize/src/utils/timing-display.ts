@@ -12,18 +12,11 @@ export function formatTimingJson(
   resolve: ResolveTiming,
   apply?: ApplyTiming
 ): Record<string, unknown> {
-  const obj: Record<string, unknown> = {
-    detectionMs: resolve.detectionMs,
-    resolutionMs: resolve.resolutionMs,
-    resolutionSumMs: resolve.resolutionSumMs,
+  return {
+    ...resolve,
+    applyMs: apply?.applyMs,
+    tasks: apply?.tasks.length ? apply.tasks : undefined,
   };
-  if (apply) {
-    obj.applyMs = apply.applyMs;
-    if (apply.tasks.length > 0) {
-      obj.tasks = apply.tasks;
-    }
-  }
-  return obj;
 }
 
 export function printTiming(
@@ -54,14 +47,8 @@ export function printTiming(
     const headerLabel = `${'Task'.padEnd(42)} ${'Check'.padEnd(10)} ${'Apply'.padEnd(10)}`;
     lines.push(`  ${pc.dim(headerLabel)}`);
     for (const t of apply.tasks) {
-      const check =
-        t.checkMs === undefined || t.checkMs === null
-          ? '-'
-          : formatMs(t.checkMs);
-      const app =
-        t.applyMs === undefined || t.applyMs === null
-          ? '-'
-          : formatMs(t.applyMs);
+      const check = formatMs(t.checkMs);
+      const app = t.applyMs === undefined ? '-' : formatMs(t.applyMs);
       lines.push(
         `  ${t.label.padEnd(42)} ${check.padEnd(10)} ${app.padEnd(10)}`
       );

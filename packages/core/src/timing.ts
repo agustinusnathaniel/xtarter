@@ -1,6 +1,6 @@
 export interface TaskTiming {
   applyMs?: number;
-  checkMs?: number;
+  checkMs: number;
   id: string;
   label: string;
 }

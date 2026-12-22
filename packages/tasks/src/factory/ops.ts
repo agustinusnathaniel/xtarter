@@ -1,24 +1,19 @@
-import type { FileDiff } from '@xtarterize/core';
+import type { FileDiff, TaskDep } from '@xtarterize/core';
 import { readPackageJson, resolvePath, writeFile } from '@xtarterize/core';
 
-/**
- * Check if required dependencies are missing from package.json.
- * Returns 'patch' if any dep is missing, null if all present or no deps specified.
- */
-export async function checkMissingDeps(
+/** Whether package.json lacks any of the dependencies. */
+export async function hasMissingDeps(
   cwd: string,
-  depNames: Array<string>
-): Promise<'patch' | null> {
-  if (depNames.length === 0) {
-    return null;
+  deps: Array<TaskDep>
+): Promise<boolean> {
+  if (deps.length === 0) {
+    return false;
   }
   const pkg = await readPackageJson(cwd);
-  for (const dep of depNames) {
-    if (!(pkg?.devDependencies?.[dep] || pkg?.dependencies?.[dep])) {
-      return 'patch';
-    }
-  }
-  return null;
+  return deps.some(
+    ({ depName }) =>
+      !(pkg?.devDependencies?.[depName] || pkg?.dependencies?.[depName])
+  );
 }
 
 export function isExecutableFile(filepath: string): boolean {

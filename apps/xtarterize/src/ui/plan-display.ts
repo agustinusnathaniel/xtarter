@@ -3,12 +3,9 @@ import { pc, statusTag } from '@xtarterize/core';
 
 import { createCliTable } from '@/ui/table-chars.js';
 
-export function displayPlan(
-  tasks: Array<ResolvedTask>,
-  title = 'Conformance plan'
-): void {
+export function displayPlan(tasks: Array<ResolvedTask>): void {
   console.log('');
-  console.log(pc.bold(title));
+  console.log(pc.bold('Conformance plan'));
   console.log('');
 
   const table = createCliTable('Status', 'Task', 'ID', 'Group');

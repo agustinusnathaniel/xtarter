@@ -1,5 +1,9 @@
-import type { DiagnosticCheck, TaskStatus } from '@xtarterize/core';
-import { pc } from '@xtarterize/core';
+import type {
+  DiagnosticCheck,
+  ResolvedTask,
+  TaskStatus,
+} from '@xtarterize/core';
+import { pc, statusTag } from '@xtarterize/core';
 
 export function diagnosticIcon(status: DiagnosticCheck['status']): string {
   switch (status) {
@@ -12,22 +16,27 @@ export function diagnosticIcon(status: DiagnosticCheck['status']): string {
   }
 }
 
-export function taskStatusIcon(status: TaskStatus, colored = false): string {
-  if (status === 'skip') {
-    return colored ? pc.green('✔') : '✔';
-  }
-  if (status === 'patch') {
-    return colored ? pc.yellow('~') : '~';
-  }
-  if (status === 'conflict') {
-    return colored ? pc.red('⚠') : '⚠';
-  }
-  return colored ? pc.red('✗') : '✗';
+const STATUS_ICONS: Record<
+  TaskStatus,
+  { color: (text: string) => string; icon: string }
+> = {
+  conflict: { color: pc.red, icon: '⚠' },
+  new: { color: pc.red, icon: '✗' },
+  patch: { color: pc.yellow, icon: '~' },
+  skip: { color: pc.green, icon: '✔' },
+};
+
+/** One task line, as `list` and `check` print it. */
+export function formatTaskRow(entry: ResolvedTask, colored = false): string {
+  const { error, status, task } = entry;
+  const { color, icon } = STATUS_ICONS[status];
+  const failed = error === undefined ? '' : ` ${pc.red('check failed')}`;
+  return `  ${colored ? color(icon) : icon} ${task.label.padEnd(40)} ${pc.dim(task.id)} ${statusTag(status)}${failed}`;
 }
 
 /** Task IDs selected by default: new files and files that need an update. */
 export function defaultSelectedIds(
-  entries: Array<{ status?: TaskStatus; task: { id: string } }>
+  entries: Array<ResolvedTask>
 ): Array<string> {
   return entries
     .filter((entry) => isActionableStatus(entry.status, false))
@@ -39,26 +48,8 @@ export function defaultSelectedIds(
  * updates always apply, conflicts apply only when opted in.
  */
 export function isActionableStatus(
-  status: TaskStatus | undefined,
+  status: TaskStatus,
   includeConflicts: boolean
 ): boolean {
-  if (status === 'new' || status === 'patch') {
-    return true;
-  }
-  return includeConflicts && status === 'conflict';
-}
-
-export function statusHint(status?: TaskStatus): string {
-  switch (status) {
-    case 'new':
-      return 'new file';
-    case 'patch':
-      return 'needs update';
-    case 'skip':
-      return 'up to date';
-    case 'conflict':
-      return 'conflict';
-    default:
-      return '';
-  }
+  return status === 'conflict' ? includeConflicts : status !== 'skip';
 }

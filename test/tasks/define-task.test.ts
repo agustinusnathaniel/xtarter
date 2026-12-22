@@ -245,12 +245,12 @@ describe('defineTask dependencies', () => {
     });
   });
 
-  test('a resolver gates a dependency on the resolution status', async () => {
+  test('a resolver gates a dependency on the pending diffs', async () => {
     await withProject({}, async ({ cwd, profile }) => {
       const task = defineTask({
         ...metadata,
-        deps: (resolution) =>
-          resolution.status === 'skip'
+        deps: (diffs) =>
+          diffs.length === 0
             ? []
             : [{ depName: 'needed-only-when-changed', dev: true }],
         targets: [

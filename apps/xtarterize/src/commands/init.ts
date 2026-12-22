@@ -10,47 +10,20 @@ import { reportCommandFailure } from '@/ui/reporter.js';
 import { sharedRunArgs } from '@/utils/args.js';
 import type { RuntimeContext } from '@/utils/runtime.js';
 import { wantsJsonMode } from '@/utils/runtime.js';
+import { parseThreshold } from '@/utils/threshold.js';
 
-interface ComposeArgs {
+export type InitCommandArgs = RunCommandArgs & {
   compose?: string;
   threshold?: string;
-}
-
-export type InitCommandArgs = ComposeArgs & RunCommandArgs;
-
-type ComposeThresholdResult = { error: string } | { threshold: number };
-
-function resolveComposeThreshold(args: ComposeArgs): ComposeThresholdResult {
-  if (args.threshold === undefined) {
-    return { threshold: 0.1 };
-  }
-  const parsed = Number.parseFloat(String(args.threshold));
-  if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) {
-    return {
-      error: `Invalid --threshold "${args.threshold}": expected a number between 0 and 1`,
-    };
-  }
-  return { threshold: parsed };
-}
-
-function composeThreshold(args: ComposeArgs): number {
-  const resolved = resolveComposeThreshold(args);
-  return 'threshold' in resolved ? resolved.threshold : 0.1;
-}
+};
 
 function orderTasksByCompose(
   tasks: Array<Task>,
-  args: ComposeArgs,
+  compose: { minScore: number; query: string },
   runtime: RuntimeContext
 ): Array<Task> {
-  if (!args.compose) {
-    return tasks;
-  }
-
-  const composeQuery = String(args.compose);
-  const scored = scoreTasks(tasks, composeQuery, {
-    minScore: composeThreshold(args),
-  });
+  const { minScore, query } = compose;
+  const scored = scoreTasks(tasks, query, { minScore });
   const rankedIds = new Map(
     scored.map((result, index) => [result.taskId, index])
   );
@@ -62,7 +35,7 @@ function orderTasksByCompose(
 
   if (!runtime.quiet) {
     console.log('');
-    console.log(`Composing plan for: "${composeQuery}"`);
+    console.log(`Composing plan for: "${query}"`);
     if (scored.length > 0) {
       const topTask = scored[0].task;
       console.log(
@@ -80,23 +53,22 @@ export function initProgram(
   args: InitCommandArgs
 ): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
-    if (args.compose && args.threshold !== undefined) {
-      const validated = resolveComposeThreshold(args);
-      if ('error' in validated) {
-        const jsonMode = wantsJsonMode(args);
-        yield* Effect.sync(() => {
-          reportCommandFailure(jsonMode, { error: validated.error }, () => {
-            console.error(validated.error);
-          });
-        });
-        return;
-      }
+    const { compose } = args;
+    const minScore = parseThreshold(compose ? args.threshold : undefined);
+    if (typeof minScore === 'object') {
+      const { error } = minScore;
+      reportCommandFailure(wantsJsonMode(args), { error }, () =>
+        console.error(error)
+      );
+      return;
     }
     yield* runCommand(args, {
       actionableStatuses: ['new', 'patch', 'conflict'],
-      confirmMessage: 'How would you like to proceed?',
       emptyMessage: 'Project is already fully conformant!',
-      orderTasks: (tasks, runtime) => orderTasksByCompose(tasks, args, runtime),
+      orderTasks: (tasks, runtime) =>
+        compose
+          ? orderTasksByCompose(tasks, { minScore, query: compose }, runtime)
+          : tasks,
     });
   });
 }

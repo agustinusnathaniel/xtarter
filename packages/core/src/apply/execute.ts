@@ -18,7 +18,7 @@ export interface ApplyResult {
   applied: number;
   errors: Array<string>;
   skipped: number;
-  timing?: ApplyTiming;
+  timing: ApplyTiming;
 }
 
 export interface ExecutePlanOptions {
@@ -53,13 +53,9 @@ function backupPlanFiles(
   files: Array<string>
 ): Effect.Effect<void, BackupError> {
   return Effect.gen(function* () {
-    yield* Effect.forEach(
-      files,
-      (filepath) => liftBackup(filepath, () => backupFile(cwd, filepath)),
-      {
-        discard: true,
-      }
-    );
+    for (const filepath of files) {
+      yield* liftBackup(filepath, () => backupFile(cwd, filepath));
+    }
     if (files.length > 0) {
       yield* liftBackup('run-manifest', () => writeRunManifest(cwd, files));
     }

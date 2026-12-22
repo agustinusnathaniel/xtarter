@@ -10,7 +10,6 @@ import { withProject } from '@test/helpers/project.js';
 import { createScriptedPrompter } from '@test/helpers/prompter.js';
 import { run, runCli } from '@test/helpers/run.js';
 import { addProgram } from '@xtarterize/app/commands/add/index.js';
-import { selectTasksToApply } from '@xtarterize/app/commands/add/interactive.js';
 import { resolveActionableTasks } from '@xtarterize/app/commands/run-command.js';
 import { openSession } from '@xtarterize/app/session.js';
 import {
@@ -233,31 +232,10 @@ const good = makeResolved({ id: 'mock/good', status: 'patch' });
 const boom = makeResolved({ error: 'check boom', id: 'mock/boom' });
 
 describe('failed resolution selection', () => {
-  test('selectTasksToApply leaves it out of --all', async () => {
-    const session = {
-      failedTasks: [boom],
-      runtime: { quiet: true },
-      tasks: [good, boom],
-    } as never;
-    for (const includeConflicts of [false, true]) {
-      const selected = await run(
-        selectTasksToApply({
-          allFlag: true,
-          includeConflicts,
-          jsonMode: true,
-          session,
-        })
-      );
-      expect(selected).toEqual([good]);
-    }
-  });
-
   test('resolveActionableTasks returns it apart', () => {
-    expect(
-      resolveActionableTasks([good, boom], {
-        actionableStatuses: ['patch', 'conflict'],
-      })
-    ).toEqual({ actionable: [good], failed: [boom] });
+    expect(resolveActionableTasks([good, boom], ['patch', 'conflict'])).toEqual(
+      { actionable: [good], failed: [boom] }
+    );
   });
 });
 
@@ -300,7 +278,6 @@ describe('command session', () => {
 
       expect(resolve).toHaveBeenCalledTimes(1);
       expect(outcome).toMatchObject({
-        dryRunFailures: 1,
         errors: ['Failed to check mock/boom: check boom'],
         ok: false,
         skipped: 1,

@@ -12,16 +12,13 @@ import type {
 import { TaskError, toTaskEffect } from '@xtarterize/core';
 import { Effect } from 'effect';
 
-import { checkMissingDeps, writeTaskDiffs } from '@/factory/ops.js';
+import { hasMissingDeps, writeTaskDiffs } from '@/factory/ops.js';
 import type {
   ResolveContext,
   ResolvedTarget,
-  TargetDraft,
   TaskTarget,
 } from '@/factory/targets.js';
 import { deriveConfigTargets, resolveTarget } from '@/factory/targets.js';
-
-export type { TaskDep } from '@xtarterize/core';
 
 export type {
   TargetPolicy,
@@ -44,23 +41,11 @@ export interface TaskAction {
   run: (cwd: string, profile: ProjectProfile) => SpecResult<void>;
 }
 
-/** The resolution a dependency resolver receives, before deps are evaluated. */
-export interface SpecResolution extends Omit<TaskResolution, 'deps'> {
-  targets: Array<ResolvedTarget>;
-}
-
-/** Context a dependency resolver needs beyond the resolution itself. */
-export interface DepResolverContext {
-  cwd: string;
-  profile: ProjectProfile;
-}
-
+/** Declares dependencies from the task's pending diffs and the project. */
 export type DepResolver = (
-  resolution: SpecResolution,
-  context: DepResolverContext
+  diffs: Array<FileDiff>,
+  context: ResolveContext
 ) => SpecResult<Array<TaskDep>>;
-
-export type DepsDeclaration = Array<TaskDep> | DepResolver;
 
 /** Targets may depend on project state and profile, so they resolve lazily. */
 export type SpecTargetResolver = (
@@ -73,7 +58,7 @@ export interface TaskSpec {
   applicable: (profile: ProjectProfile) => boolean;
   /** Search config files; derived from `targets` when omitted. */
   configTargets?: Array<string>;
-  deps?: DepsDeclaration;
+  deps?: Array<TaskDep> | DepResolver;
   group: string;
   id: string;
   /** Extra search keywords, assembled into `searchMeta`. */
@@ -97,60 +82,6 @@ function combineStatuses(statuses: Array<TaskStatus>): TaskStatus {
   return 'skip';
 }
 
-function collectDiffs(targets: Array<ResolvedTarget>): Array<FileDiff> {
-  const diffs: Array<FileDiff> = [];
-  for (const target of targets) {
-    if (target.diff) {
-      diffs.push(target.diff);
-    }
-  }
-  return diffs;
-}
-
-function resolveDeps(
-  declaration: DepsDeclaration | undefined,
-  resolution: SpecResolution,
-  context: ResolveContext
-): SpecResult<Array<TaskDep>> {
-  if (declaration === undefined) {
-    return [];
-  }
-  return typeof declaration === 'function'
-    ? declaration(resolution, context)
-    : declaration;
-}
-
-/**
- * An existing target whose declared dependency is not installed projects as
- * `patch`, so the apply plan still installs the dependency when the content
- * already matches. Conflict still wins, and `new` (absent target, or a policy
- * projecting content the project does not have yet) is kept.
- */
-async function applyDependencyStatus(
-  drafts: Array<TargetDraft>,
-  deps: Array<TaskDep>,
-  cwd: string
-): Promise<Array<ResolvedTarget>> {
-  if (deps.length === 0) {
-    return drafts.map((draft) => draft.target);
-  }
-  const missing = await checkMissingDeps(
-    cwd,
-    deps.map((dep) => dep.depName)
-  );
-  if (missing === null) {
-    return drafts.map((draft) => draft.target);
-  }
-  return drafts.map((draft) =>
-    draft.exists && draft.target.status !== 'new'
-      ? {
-          ...draft.target,
-          status: combineStatuses([draft.target.status, 'patch']),
-        }
-      : draft.target
-  );
-}
-
 function resolveSpec(
   spec: TaskSpec,
   context: ResolveContext
@@ -163,43 +94,37 @@ function resolveSpec(
             declared(context.cwd, context.profile)
           )
         : (declared ?? []);
-    const drafts: Array<TargetDraft> = [];
+    const targets: Array<ResolvedTarget> = [];
     for (const target of declaredTargets) {
-      const draft = yield* toTaskEffect(spec.id, () =>
-        resolveTarget(target, context)
+      targets.push(
+        yield* toTaskEffect(spec.id, () => resolveTarget(target, context))
       );
-      drafts.push(draft);
     }
-    const actionStatuses: Array<TaskStatus> = [];
+    const statuses: Array<TaskStatus> = [];
     for (const action of spec.actions ?? []) {
-      const status = yield* toTaskEffect(spec.id, () =>
-        action.check(context.cwd, context.profile)
+      statuses.push(
+        yield* toTaskEffect(spec.id, () =>
+          action.check(context.cwd, context.profile)
+        )
       );
-      actionStatuses.push(status);
     }
-    const provisionalTargets = drafts.map((draft) => draft.target);
-    const provisional: SpecResolution = {
-      diffs: collectDiffs(provisionalTargets),
-      status: combineStatuses([
-        ...provisionalTargets.map((target) => target.status),
-        ...actionStatuses,
-      ]),
-      targets: provisionalTargets,
-    };
-    const deps = yield* toTaskEffect(spec.id, () =>
-      resolveDeps(spec.deps, provisional, context)
+    const diffs = targets.flatMap(({ diff }) => diff ?? []);
+    const { deps: declaredDeps = [] } = spec;
+    const deps =
+      typeof declaredDeps === 'function'
+        ? yield* toTaskEffect(spec.id, () => declaredDeps(diffs, context))
+        : declaredDeps;
+    const needsInstall = yield* toTaskEffect(spec.id, () =>
+      hasMissingDeps(context.cwd, deps)
     );
-    const targets = yield* toTaskEffect(spec.id, () =>
-      applyDependencyStatus(drafts, deps, context.cwd)
-    );
-    return {
-      deps,
-      diffs: collectDiffs(targets),
-      status: combineStatuses([
-        ...targets.map((target) => target.status),
-        ...actionStatuses,
-      ]),
-    };
+    for (const { exists, status } of targets) {
+      // A file that already matches still needs the plan to install its
+      // dependencies, so it is not a skip until they are present.
+      statuses.push(
+        needsInstall && exists && status === 'skip' ? 'patch' : status
+      );
+    }
+    return { deps, diffs, status: combineStatuses(statuses) };
   });
 }
 

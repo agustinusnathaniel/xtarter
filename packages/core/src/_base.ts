@@ -59,15 +59,6 @@ export interface TaskResolution {
 /** Services a task may require while running. */
 export type TaskServices = ProcessRunner;
 
-interface TaskBase {
-  applicable: (profile: ProjectProfile) => boolean;
-  group: string;
-  id: string;
-  label: string;
-  scope?: TaskScope;
-  searchMeta?: TaskSearchMeta;
-}
-
 /** A choice the user can narrow before an interactive apply. */
 export interface TaskChoiceOption {
   label: string;
@@ -93,7 +84,8 @@ export interface TaskChoices {
  * One conformance task. `resolve` is the only question the pipeline asks, so
  * the status, the preview, and the dependencies always describe the same read.
  */
-export interface Task extends TaskBase {
+export interface Task {
+  applicable: (profile: ProjectProfile) => boolean;
   /**
    * Write the change. Reads the project again instead of taking a resolution,
    * because the dependency install edits package.json in between.
@@ -104,8 +96,13 @@ export interface Task extends TaskBase {
   ) => Effect.Effect<void, TaskError, TaskServices>;
   /** Optional: let interactive runs narrow what `apply` does. */
   choices?: TaskChoices;
+  group: string;
+  id: string;
+  label: string;
   resolve: (
     cwd: string,
     profile: ProjectProfile
   ) => Effect.Effect<TaskResolution, TaskError, TaskServices>;
+  scope: TaskScope;
+  searchMeta?: TaskSearchMeta;
 }

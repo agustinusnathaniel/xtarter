@@ -30,20 +30,6 @@ describe('displayDiffs JSON contract', () => {
     expect(parsed.files).toEqual([]);
   });
 
-  test('reports dry-run failures with ok:false in the payload', async () => {
-    const { logs } = await captureConsole(() => {
-      displayDiffs([], 'json', 2);
-    });
-
-    const parsed = JSON.parse(logs[0]) as {
-      ok: boolean;
-      summary: { total: number; failures?: number };
-    };
-    expect(parsed.ok).toBe(false);
-    expect(parsed.summary.total).toBe(0);
-    expect(parsed.summary.failures).toBe(2);
-  });
-
   test('renders nothing in terminal mode when there are no diffs', async () => {
     const { logs } = await captureConsole(() => {
       displayDiffs([], 'terminal');
@@ -75,12 +61,12 @@ describe('displayDiffs JSON contract', () => {
 describe('displayDiffs JSON errors', () => {
   test('carries dry-run errors in the payload with ok:false', async () => {
     // Catches the dropped-errors hole: a dry run whose entries failed
-    // check/dryRun used to emit a payload with no `errors` key, so JSON
+    // to resolve used to emit a payload with no `errors` key, so JSON
     // consumers could not see the failure.
     const { logs } = await captureConsole(() => {
-      displayDiffs([], 'json', 0, [
+      displayDiffs([], 'json', [
         'Failed to check mock/boom: boom',
-        'Failed to dryRun mock/bam: bam',
+        'Failed to check mock/bam: bam',
       ]);
     });
 
@@ -88,12 +74,13 @@ describe('displayDiffs JSON errors', () => {
     const parsed = JSON.parse(logs[0]) as {
       errors: Array<string>;
       ok: boolean;
-      summary: { total: number };
+      summary: { failures?: number };
     };
     expect(parsed.ok).toBe(false);
+    expect(parsed.summary.failures).toBe(2);
     expect(parsed.errors).toEqual([
       'Failed to check mock/boom: boom',
-      'Failed to dryRun mock/bam: bam',
+      'Failed to check mock/bam: bam',
     ]);
   });
 });

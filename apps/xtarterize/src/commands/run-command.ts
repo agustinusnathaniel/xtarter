@@ -5,6 +5,7 @@ import type {
   ProjectProfile,
   ResolvedTask,
   Task,
+  TaskSelectionInput,
   TaskStatus,
 } from '@xtarterize/core';
 import {
@@ -41,19 +42,8 @@ export interface RunCommandArgs {
 
 export interface RunCommandOptions {
   actionableStatuses: Array<TaskStatus>;
-  confirmMessage: string;
   emptyMessage: string;
   orderTasks?: (tasks: Array<Task>, runtime: RuntimeContext) => Array<Task>;
-}
-
-interface ResolveActionableTasksOptions {
-  actionableStatuses: Array<TaskStatus>;
-  /** Persisted selection: when non-empty, restrict runs to these IDs */
-  configOnly?: Array<string>;
-  /** Persisted selection: task IDs always excluded */
-  configSkip?: Array<string>;
-  only?: string;
-  skip?: string;
 }
 
 /**
@@ -62,23 +52,18 @@ interface ResolveActionableTasksOptions {
  */
 export function resolveActionableTasks(
   tasks: Array<ResolvedTask>,
-  options: ResolveActionableTasksOptions
+  actionableStatuses: Array<TaskStatus>,
+  selection: TaskSelectionInput = {}
 ): { actionable: Array<ResolvedTask>; failed: Array<ResolvedTask> } {
   const selected = new Set(
     applyTaskSelection(
       tasks.map((entry) => entry.task),
-      {
-        cliOnly: options.only,
-        cliSkip: options.skip,
-        configOnly: options.configOnly,
-        configSkip: options.configSkip,
-      }
+      selection
     )
   );
   const candidates = tasks.filter(
     (entry) =>
-      selected.has(entry.task) &&
-      options.actionableStatuses.includes(entry.status)
+      selected.has(entry.task) && actionableStatuses.includes(entry.status)
   );
   return {
     actionable: candidates.filter((entry) => entry.error === undefined),
@@ -117,14 +102,14 @@ function applyTasks(
   tasks: Array<Task>,
   args: RunCommandArgs
 ): Effect.Effect<void, BackupError, DepsInstaller | ProcessRunner> {
-  return Effect.gen(function* () {
-    const outcome = yield* session.apply(tasks, {
+  return Effect.map(
+    session.apply(tasks, {
       includeAllFailures: true,
       includeConflicts: args.includeConflicts,
       recordTiming: args.timing,
-    });
-    session.reportOutcome(outcome);
-  });
+    }),
+    (outcome) => session.reportOutcome(outcome)
+  );
 }
 
 /** Preview tasks. Failures anywhere in the project keep the outcome failed. */
@@ -135,38 +120,15 @@ function reportDryRun(
   session.reportOutcome(session.dryRun([...tasks, ...session.failedTasks]));
 }
 
-function refineAndApply(
+function promptAndApply(
   session: CommandSession,
   tasks: Array<ResolvedTask>,
   args: RunCommandArgs
 ): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
-    const refined = yield* refineTaskChoices(
-      tasks.map((entry) => entry.task),
-      session.runtime.cwd,
-      session.profile
-    );
-    if (refined === null) {
-      session.reportOutcome(session.cancelled());
-      return;
-    }
-    if (refined.length === 0) {
-      logInfo('No tasks selected');
-      return;
-    }
-    yield* applyTasks(session, refined, args);
-  });
-}
-
-function promptAndApply(
-  session: CommandSession,
-  tasks: Array<ResolvedTask>,
-  { args, confirmMessage }: { args: RunCommandArgs; confirmMessage: string }
-): Effect.Effect<void, CliError, CliServices> {
-  return Effect.gen(function* () {
     const prompter = yield* Prompter;
     const action = yield* prompter.select({
-      message: confirmMessage,
+      message: 'How would you like to proceed?',
       options: [
         { label: 'Apply all', value: 'apply-all' },
         { label: 'Select tasks', value: 'select' },
@@ -174,33 +136,34 @@ function promptAndApply(
         { label: 'Quit', value: 'quit' },
       ],
     });
-    if (action === null || action === 'quit') {
-      session.reportOutcome(session.cancelled());
-      return;
-    }
     if (action === 'dry-run') {
       reportDryRun(session, tasks);
       return;
     }
-    if (action !== 'select') {
-      yield* refineAndApply(session, tasks, args);
+    let chosen: Array<string> | null = null;
+    if (action === 'apply-all') {
+      chosen = tasks.map((entry) => entry.task.id);
+    } else if (action === 'select') {
+      chosen = yield* selectTasks(tasks);
+    }
+    const refined =
+      chosen &&
+      (yield* refineTaskChoices(
+        tasks
+          .map((entry) => entry.task)
+          .filter((task) => chosen.includes(task.id)),
+        session.runtime.cwd,
+        session.profile
+      ));
+    if (refined === null) {
+      session.reportIdle('cancelled', 'Cancelled');
       return;
     }
-    const selected = yield* selectTasks(tasks);
-    if (selected === null) {
-      session.reportOutcome(session.cancelled());
-      return;
-    }
-    if (selected.length === 0) {
+    if (refined.length === 0) {
       logInfo('No tasks selected');
       return;
     }
-    const selectedIds = new Set(selected);
-    yield* refineAndApply(
-      session,
-      tasks.filter((entry) => selectedIds.has(entry.task.id)),
-      args
-    );
+    yield* applyTasks(session, refined, args);
   });
 }
 
@@ -213,33 +176,37 @@ function runSession(
     const { profile, runtime, selection, tasks } = session;
     if (!runtime.quiet) {
       console.log('');
-      console.log(`${pc.bold(`Framework: ${profile.framework ?? 'none'}`)}`);
-      console.log(`${pc.bold(`Bundler: ${profile.bundler ?? 'none'}`)}`);
-      console.log(`${pc.bold(`Package Manager: ${profile.packageManager}`)}`);
+      console.log(pc.bold(`Framework: ${profile.framework ?? 'none'}`));
+      console.log(pc.bold(`Bundler: ${profile.bundler ?? 'none'}`));
+      console.log(pc.bold(`Package Manager: ${profile.packageManager}`));
       console.log('');
       warnUnsupportedTools(profile);
     }
     warnUnknownSelection(selection, tasks, runtime.quiet);
-    const { actionable, failed } = resolveActionableTasks(tasks, {
-      actionableStatuses: options.actionableStatuses,
-      configOnly: selection.only,
-      configSkip: selection.skip,
-      only: args.only,
-      skip: args.skip,
-    });
+    const { actionable, failed } = resolveActionableTasks(
+      tasks,
+      options.actionableStatuses,
+      {
+        cliOnly: args.only,
+        cliSkip: args.skip,
+        configOnly: selection.only,
+        configSkip: selection.skip,
+      }
+    );
     const failedIds = failed.map((entry) => entry.task.id).join(', ');
     if (failed.length > 0 && !runtime.quiet) {
       logWarn(`Tasks with failed checks skipped: ${failedIds}`);
     }
-    if (actionable.length === 0) {
-      session.reportOutcome(
-        failed.length > 0
-          ? session.blocked(
-              `Tasks with failed checks cannot be applied: ${failedIds}`,
-              { errors: failed.map(resolveFailureMessage) }
-            )
-          : session.empty(options.emptyMessage)
+    if (failed.length > 0 && actionable.length === 0) {
+      session.reportIdle(
+        'blocked',
+        `Tasks with failed checks cannot be applied: ${failedIds}`,
+        { errors: failed.map(resolveFailureMessage) }
       );
+      return;
+    }
+    if (actionable.length === 0) {
+      session.reportIdle('empty', options.emptyMessage);
       return;
     }
     if (!runtime.quiet) {
@@ -257,10 +224,7 @@ function runSession(
       );
       return;
     }
-    yield* promptAndApply(session, actionable, {
-      args,
-      confirmMessage: options.confirmMessage,
-    });
+    yield* promptAndApply(session, actionable, args);
   });
 }
 

@@ -67,7 +67,7 @@ export {
   selectApplicableTasks,
 } from '@/resolve.js';
 // Persisted task selection from `.xtarterizerc` / the package.json key
-export type { TaskSelectionConfig } from '@/selection.js';
+export type { TaskSelectionConfig, TaskSelectionInput } from '@/selection.js';
 export {
   applyTaskSelection,
   loadSelectionConfig,

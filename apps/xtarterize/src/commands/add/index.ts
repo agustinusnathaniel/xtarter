@@ -9,10 +9,9 @@ import { warnUnsupportedTools } from '@/commands/run-command.js';
 import type { CliError, CliServices } from '@/runtime.js';
 import { openSession } from '@/session.js';
 import {
-  commonArgs,
   ejectArg,
-  formatArgs,
   includeConflictsArg,
+  reportArgs,
   timingArg,
 } from '@/utils/args.js';
 
@@ -23,9 +22,8 @@ export const addCommand = cliCommand({
         'Apply all applicable new and patch tasks without interaction',
       type: 'boolean',
     },
-    ...commonArgs,
+    ...reportArgs,
     eject: ejectArg,
-    ...formatArgs,
     includeConflicts: includeConflictsArg,
     taskId: {
       description: 'Task ID (e.g., lint/biome). Omit to pick interactively.',
@@ -54,8 +52,6 @@ export function addProgram(
       return;
     }
 
-    const includeConflicts = args.includeConflicts === true;
-    const recordTiming = args.timing === true;
     if (!session.runtime.quiet) {
       warnUnsupportedTools(session.profile);
     }
@@ -66,30 +62,8 @@ export function addProgram(
       );
     }
 
-    if (args.all) {
-      yield* runInteractive({
-        all: true,
-        includeConflicts,
-        recordTiming,
-        session,
-      });
-      return;
-    }
-
-    if (args.taskId) {
-      yield* runSingleTask({
-        includeConflicts,
-        recordTiming,
-        session,
-        taskId: args.taskId,
-      });
-      return;
-    }
-
-    yield* runInteractive({
-      includeConflicts,
-      recordTiming,
-      session,
-    });
+    yield* args.taskId && !args.all
+      ? runSingleTask(session, args.taskId, args)
+      : runInteractive(session, args);
   });
 }

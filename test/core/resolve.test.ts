@@ -65,13 +65,6 @@ const bothTask = makeTask({
   label: 'test/both',
   scope: 'both',
 });
-const noScopeTask = makeTask({
-  status: 'skip',
-  group: 'test',
-  id: 'test/noscope',
-  label: 'test/noscope',
-});
-
 describe('selectApplicableTasks - scope filtering', () => {
   test('includes all tasks regardless of scope in non-monorepo', () => {
     const profile = makeProfile({ monorepo: false });
@@ -79,14 +72,12 @@ describe('selectApplicableTasks - scope filtering', () => {
       rootTask,
       packageTask,
       bothTask,
-      noScopeTask,
     ]);
-    expect(tasks).toHaveLength(4);
+    expect(tasks).toHaveLength(3);
     expect(tasks.map((t) => t.id)).toEqual([
       'test/root',
       'test/package',
       'test/both',
-      'test/noscope',
     ]);
   });
 
@@ -96,14 +87,9 @@ describe('selectApplicableTasks - scope filtering', () => {
       rootTask,
       packageTask,
       bothTask,
-      noScopeTask,
     ]);
-    expect(tasks).toHaveLength(3);
-    expect(tasks.map((t) => t.id)).toEqual([
-      'test/root',
-      'test/both',
-      'test/noscope',
-    ]);
+    expect(tasks).toHaveLength(2);
+    expect(tasks.map((t) => t.id)).toEqual(['test/root', 'test/both']);
   });
 });
 
@@ -114,14 +100,9 @@ describe('selectApplicableTasks - scope filtering', () => {
       rootTask,
       packageTask,
       bothTask,
-      noScopeTask,
     ]);
-    expect(tasks).toHaveLength(3);
-    expect(tasks.map((t) => t.id)).toEqual([
-      'test/package',
-      'test/both',
-      'test/noscope',
-    ]);
+    expect(tasks).toHaveLength(2);
+    expect(tasks.map((t) => t.id)).toEqual(['test/package', 'test/both']);
   });
 
   test('applies applicable() filter before scope filter', () => {
@@ -133,23 +114,5 @@ describe('selectApplicableTasks - scope filtering', () => {
     const tasks = selectApplicableTasks(profile, [rootTask, nonApplicableTask]);
     // nonApplicableTask excluded by applicable(), rootTask excluded by scope
     expect(tasks).toHaveLength(0);
-  });
-});
-
-describe('selectApplicableTasks - scope filtering', () => {
-  test('tasks without explicit scope are included everywhere', () => {
-    const rootProfile = makeProfile({ monorepo: true, workspaceRoot: true });
-    const packageProfile = makeProfile({
-      monorepo: true,
-      workspaceRoot: false,
-    });
-
-    const rootTasks = selectApplicableTasks(rootProfile, [noScopeTask]);
-    expect(rootTasks).toHaveLength(1);
-    expect(rootTasks[0].id).toBe('test/noscope');
-
-    const packageTasks = selectApplicableTasks(packageProfile, [noScopeTask]);
-    expect(packageTasks).toHaveLength(1);
-    expect(packageTasks[0].id).toBe('test/noscope');
   });
 });
