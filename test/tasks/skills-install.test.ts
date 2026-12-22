@@ -356,14 +356,15 @@ describe('skill selection by project signals', () => {
     expect(names({ hono: '^4.0.0' })).toContain('api-and-interface-design');
   });
 
-  test('selects repository workflow skills from detected project files', async () => {
+  test('selects repository workflow skills before their files exist', async () => {
     const base = await fixtureProfile('node-only');
     const profile = {
       ...base,
       existing: {
         ...base.existing,
-        agentsMd: true,
-        githubWorkflows: ['ci.yml'],
+        // xtarterize writes these itself, so selection must not wait for them.
+        agentsMd: false,
+        githubWorkflows: [],
       },
       hasGit: true,
       hasGitHub: true,

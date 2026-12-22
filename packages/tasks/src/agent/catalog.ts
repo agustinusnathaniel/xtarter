@@ -10,7 +10,6 @@
 export interface SkillProfile {
   bundler: string | null;
   existing: {
-    changeset: boolean;
     turbo: boolean;
   };
   framework: string | null;

@@ -178,7 +178,8 @@ function runSkills(
     });
     const grouped = groupBySource(missing);
     // The skills belong to other people's repositories, so one that moved or
-    // dropped a skill must not keep the rest from being installed.
+    // dropped a skill must not keep the rest from being installed. A timeout
+    // still stops the loop: offline, every source would wait the full minute.
     const failed: Array<string> = [];
     for (const [source, skillNames] of grouped) {
       const args = [
