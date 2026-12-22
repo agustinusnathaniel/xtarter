@@ -1,6 +1,6 @@
 name: CI
 
-# No path filters: both jobs always run, so they can be required checks, and
+# No path filters: every job always runs, so it can be a required check, and
 # the Turborepo cache skips unchanged work.
 on:
   push:
@@ -44,6 +44,26 @@ jobs:
           fi
 
       # Restored entries accumulate across runs; drop ones untouched for a week.
+      - name: Prune Turborepo cache
+        run: find .turbo/cache -type f -mtime +7 -delete
+
+  # Installs the packed CLIs and runs them on new projects. It uses whatever npm and GitHub serve
+  # that day, so it can fail without a change here: a real problem for users, but not the pull
+  # request's.
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+        with:
+          install-filter: "!@xtarter/docs"
+
+      - name: Run the journeys
+        run: pnpm test:e2e
+
       - name: Prune Turborepo cache
         run: find .turbo/cache -type f -mtime +7 -delete
 

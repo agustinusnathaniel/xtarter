@@ -30,16 +30,17 @@ function getPathStatus(
   if (!hasValidAlias) {
     return 'mismatch';
   }
-  if (options.baseUrl !== '.') {
-    return 'mismatch';
-  }
-  return 'match';
+  // `paths` resolve from `baseUrl` when it is set, so only the project root
+  // keeps the alias pointing at `./src`.
+  const { baseUrl } = options;
+  return baseUrl === undefined || baseUrl === '.' ? 'match' : 'mismatch';
 }
 
 /**
- * ADR-010 three states: a missing alias projects `patch`, a valid alias (plus
- * `baseUrl: "."` outside Next) projects `skip`, and anything else projects
- * `conflict` so an existing alias is never silently overwritten.
+ * ADR-010 three states: a missing alias projects `patch`, a valid alias
+ * projects `skip`, and anything else projects `conflict` so an existing alias
+ * is never silently overwritten. `baseUrl` is never written: `paths` work
+ * without it, and TypeScript 7 rejects it.
  */
 const pathsPolicy: TargetPolicy = ({ before }, profile) => {
   if (before === null) {
@@ -73,7 +74,6 @@ export const pathsTask = defineTask({
       filepath: 'tsconfig.json',
       incoming: (_cwd, profile) => ({
         compilerOptions: {
-          ...(profile.bundler === 'nextjs' ? {} : { baseUrl: '.' }),
           paths: {
             '@/*': [profile.bundler === 'nextjs' ? './*' : './src/*'],
           },

@@ -16,15 +16,15 @@ In monorepos, tasks are filtered by scope: root tasks appear only at the monorep
 | Task | What it does |
 | --- | --- |
 | `lint/biome` | Install Biome, Ultracite, and `@xtarter/config`; write a `biome.json` that extends `@xtarter/config` (the full rule set with `--eject`). Skipped when ESLint or Prettier is present |
-| `lint/oxlint` | Install Oxlint, Ultracite, and `@xtarter/config` when Vite+ or an existing Oxlint config is detected; write an `oxlint.config.ts` that extends `@xtarter/config` (the full rule set with `--eject`) or update an existing `oxlint.config.*`, adding newly detected layers to a managed one (legacy `.oxlintrc.json` is detected but not rewritten). A config xtarterize creates also extends the [landmines](/config/guide/#opt-in-oxlint-layers) layer and installs `@interfere/landmines`; existing configs never gain it. In a Vite+ project without a standalone Oxlint or Oxfmt config, write the same settings as the `lint` block of `vite.config.ts` instead, where `vp lint` and `vp check` read them. Skipped when ESLint is present |
-| `lint/oxfmt` | Install Oxfmt, Ultracite, and `@xtarter/config` when Vite+ or an existing Oxfmt config is detected; write an `oxfmt.config.ts` that spreads `@xtarter/config` (the full options with `--eject`; legacy `.oxfmtrc.json` is detected but not rewritten). In a Vite+ project without a standalone Oxlint or Oxfmt config, write the `fmt` block of `vite.config.ts` instead, where `vp fmt` and `vp check` read it. Skipped when Prettier is present |
+| `lint/oxlint` | Install Oxlint, Ultracite, and `@xtarter/config` when Vite+ or an existing Oxlint config is detected; write an `oxlint.config.ts` that extends `@xtarter/config` (the full rule set with `--eject`) or update an existing `oxlint.config.*`, adding newly detected layers to a managed one (a project with its own `.oxlintrc.json` keeps it, and no `oxlint.config.ts` is added, because Oxlint rejects having both). A config xtarterize creates also extends the [landmines](/config/guide/#opt-in-oxlint-layers) layer and installs `@interfere/landmines`; existing configs never gain it. In a Vite+ project without a standalone Oxlint or Oxfmt config, write the same settings as the `lint` block of `vite.config.ts` instead, where `vp lint` and `vp check` read them. Skipped when ESLint is present |
+| `lint/oxfmt` | Install Oxfmt, Ultracite, and `@xtarter/config` when Vite+ or an existing Oxfmt config is detected; write an `oxfmt.config.ts` that spreads `@xtarter/config` (the full options with `--eject`; a project with its own `.oxfmtrc.json` keeps it as the only config). In a Vite+ project without a standalone Oxlint or Oxfmt config, write the `fmt` block of `vite.config.ts` instead, where `vp fmt` and `vp check` read it. Skipped when Prettier is present |
 
 ## TypeScript
 
 | Task | What it does |
 | --- | --- |
 | `ts/strict` | Enable strict compiler options in `tsconfig.json` |
-| `ts/paths` | Add the `@/*` path alias to `tsconfig.json`, plus `baseUrl` outside Next.js |
+| `ts/paths` | Add the `@/*` path alias to `tsconfig.json` |
 | `ts/incremental` | Enable `incremental` and `tsBuildInfoFile` |
 | `gitignore/tsbuildinfo` | Ignore `*.tsbuildinfo` in `.gitignore` |
 

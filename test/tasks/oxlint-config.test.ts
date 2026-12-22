@@ -471,6 +471,29 @@ import { z } from './z';
 export const all = [z, a, fs, React, b, x, y, Effect] as Array<T>;
 `;
 
+describe('projects with an rc file', () => {
+  // Oxlint and Oxfmt refuse to run when a second config sits beside it.
+  test.each([
+    ['.oxlintrc.json', oxlintTask, 'oxlint'],
+    ['.oxfmtrc.jsonc', oxfmtTask, 'oxfmt'],
+  ])('%s is kept as the only config', async (rcFile, task, tool) => {
+    await withProject(
+      {
+        [rcFile]: {},
+        'package.json': {
+          devDependencies: { [tool]: '^1.0.0', ultracite: '^8.0.0' },
+          name: 'rc-project',
+        },
+      },
+      async ({ cwd, profile }) => {
+        expect(task.applicable(profile)).toBe(true);
+        expect(await diffsOf(task, cwd, profile)).toEqual([]);
+        expect(await statusOf(task, cwd, profile)).toBe('skip');
+      }
+    );
+  });
+});
+
 /** Formats the sample with one tool in a fresh directory and returns the result. */
 async function formatSample(
   config: { file: string; content: string },

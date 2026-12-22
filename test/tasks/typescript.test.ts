@@ -122,13 +122,38 @@ describe('pathsTask', () => {
     expect(diffs).toHaveLength(0);
   });
 
+  test.each([
+    [undefined, 'skip'],
+    ['.', 'skip'],
+    ['./src', 'conflict'],
+  ])(
+    'with an existing alias and baseUrl %j, reports %s',
+    async (baseUrl, expected) => {
+      await withProject(
+        {
+          'package.json': {
+            devDependencies: { typescript: '^7.0.0' },
+            name: 'paths-test',
+          },
+          'tsconfig.json': {
+            compilerOptions: { baseUrl, paths: { '@/*': ['./src/*'] } },
+          },
+        },
+        async ({ cwd, profile }) => {
+          expect(await statusOf(pathsTask, cwd, profile)).toBe(expected);
+        }
+      );
+    }
+  );
+
   test('adds src path aliases for non-Next TypeScript projects', async () => {
     const profile = await fixtureProfile('node-only');
     const status = await statusOf(pathsTask, fixtureDir('node-only'), profile);
     const diffs = await diffsOf(pathsTask, fixtureDir('node-only'), profile);
 
     expect(status).toBe('patch');
-    expect(diffs[0].after).toContain('"baseUrl": "."');
+    // TypeScript 7 rejects baseUrl.
+    expect(diffs[0].after).not.toContain('baseUrl');
     expect(diffs[0].after).toContain('"@/*"');
     expect(diffs[0].after).toContain('"./src/*"');
   });

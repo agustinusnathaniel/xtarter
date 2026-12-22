@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ProjectProfile, Task } from '@xtarterize/core';
+import { findConfigFile } from '@xtarterize/core';
 import {
   appendConfigArrayImports,
   mergeJson,
@@ -44,6 +45,27 @@ const OXLINT_FILE = {
   filepath: 'oxlint.config',
 };
 const OXFMT_FILE = { extensions: SCRIPT_EXTENSIONS, filepath: 'oxfmt.config' };
+
+const RC_EXTENSIONS = ['.json', '.jsonc'];
+
+/**
+ * A project's own `.oxlintrc.json` or `.oxfmtrc.json` stays as it is: the tools
+ * refuse to run when an `oxlint.config.*` or `oxfmt.config.*` sits beside it.
+ */
+async function rcFileTarget(
+  cwd: string,
+  filepath: string
+): Promise<TaskTarget | null> {
+  const existing = await findConfigFile(cwd, filepath, RC_EXTENSIONS);
+  return existing === null
+    ? null
+    : {
+        extensions: RC_EXTENSIONS,
+        filepath,
+        kind: 'text',
+        render: (_profile, text) => text ?? '',
+      };
+}
 
 function isJsonConfig(text: string): boolean {
   return text.trim().startsWith('{');
@@ -178,8 +200,10 @@ export function createOxlintTask(options: LintTaskOptions = {}): Task {
     keywords: ['oxlint', 'linter', 'rust', 'static analysis', 'fast'],
     label: 'Oxlint config',
     scope: 'both',
-    targets: (_cwd, profile) => [
-      usesVitePlusConfig(profile) ? vitePlus : standalone,
+    targets: async (cwd, profile) => [
+      usesVitePlusConfig(profile)
+        ? vitePlus
+        : ((await rcFileTarget(cwd, '.oxlintrc')) ?? standalone),
     ],
   });
 }
@@ -220,8 +244,10 @@ export function createOxfmtTask(options: LintTaskOptions = {}): Task {
     keywords: ['oxfmt', 'formatter', 'rust', 'format', 'style'],
     label: 'Oxfmt config',
     scope: 'both',
-    targets: (_cwd, profile) => [
-      usesVitePlusConfig(profile) ? vitePlus : standalone,
+    targets: async (cwd, profile) => [
+      usesVitePlusConfig(profile)
+        ? vitePlus
+        : ((await rcFileTarget(cwd, '.oxfmtrc')) ?? standalone),
     ],
   });
 }

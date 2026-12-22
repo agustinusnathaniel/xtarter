@@ -34,6 +34,7 @@ Records at the top level apply across areas. The rest are grouped by the area in
 - ADR-002: [Package Boundaries and Dependency Graph](002-package-boundaries.md)
 - ADR-028: [Agent-Negotiated Markdown via Repo-Owned Worker](028-agent-negotiated-markdown-via-worker.md)
 - ADR-042: [Publish the Conformance Rules as a Shared Config Package](042-shared-conformance-config-package.md)
+- ADR-048: [CLI Journeys Run on Vitest](048-cli-journeys-run-on-vitest.md)
 
 ### xtarterize
 
