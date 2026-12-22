@@ -84,7 +84,7 @@ Update existing configs to match the latest templates. Unlike `init`, only tasks
 
 ## `diff`
 
-Preview changes for `new`, `patch`, and `conflict` tasks without writing any conformance files; the project `.gitignore` may still be created or updated. New files are shown in full; patched files use unified diffs. Changes to the same JSON file are merged into one diff.
+Preview changes for `new`, `patch`, and `conflict` tasks without changing the project. New files are shown in full; patched files use unified diffs. Changes to the same JSON file are merged into one diff.
 
 Options: `--format <terminal|json>`.
 
@@ -160,6 +160,6 @@ Search tasks by natural language query — pass the query as a quoted positional
 
 ## Backups
 
-Before modifying a file, xtarterize writes a timestamped backup under `.xtarterize/backups/` and records the run in `last-run.json`. The `.xtarterize/` directory is added to `.gitignore`. Use `undo` to revert a whole run, or `restore <file>` for one file.
+Before modifying a file, xtarterize writes a timestamped backup under `.xtarterize/backups/` and records the run in `last-run.json`. The first run that saves backups also adds `.xtarterize/` to `.gitignore`. Use `undo` to revert a whole run, or `restore <file>` for one file.
 
 See the [conformance tasks](/xtarterize/guide/tasks/overview/) and the [configuration guide](/xtarterize/guide/config/overview/).

@@ -52,7 +52,7 @@ Every project command runs preflight before doing work. Preflight requires:
 - A `name` field in `package.json` (`INVALID_PACKAGE_JSON` when absent)
 - A git repository (`MISSING_GIT` when absent)
 
-Covered commands are `init`, `sync`, `diff`, `check`, `add`, `list`, `query`, `restore`, `undo`, and `doctor`. When a check fails, the CLI prints every error with a hint and exits with code `1`, and conformance tasks do not run. `doctor` continues so it can still report diagnostics. The CLI can maintain `.gitignore` so the internal `.xtarterize/` directory stays out of version control even when preflight fails.
+Covered commands are `init`, `sync`, `diff`, `check`, `add`, `list`, `query`, `restore`, `undo`, and `doctor`. When a check fails, the CLI prints every error with a hint and exits with code `1`, and conformance tasks do not run. `doctor` continues so it can still report diagnostics.
 
 `check` and `doctor` additionally run tooling diagnostics:
 
@@ -90,7 +90,7 @@ Execution replays the plan:
 3. Run each task's apply in sequence, collecting per-task errors instead of aborting.
 4. Return the applied count, skipped count, collected errors, and timing.
 
-Before any file is modified, the engine writes a timestamped copy under `.xtarterize/backups/` and indexes it in `.xtarterize/backups/.index.json` for `restore`. Each unique file path is backed up once per run, even when several tasks modify it. The `.xtarterize/` directory is added to `.gitignore` automatically.
+Before any file is modified, the engine writes a timestamped copy under `.xtarterize/backups/` and indexes it in `.xtarterize/backups/.index.json` for `restore`. Each unique file path is backed up once per run, even when several tasks modify it. The `.xtarterize/` directory is added to `.gitignore` just before the first backup, so commands that only read never change the project.
 
 Errors are collected and reported without aborting the run:
 

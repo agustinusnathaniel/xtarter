@@ -6,6 +6,7 @@ import type { ApplyPlan, ApplyPlanEntry } from '@/apply/plan.js';
 import { isRunnable } from '@/apply/plan.js';
 import { backupFile, toBackupError, writeRunManifest } from '@/backup.js';
 import type { ProjectProfile } from '@/detect.js';
+import { ensureXtarterizeGitignore } from '@/ensure-gitignore.js';
 import type { BackupError } from '@/errors.js';
 import { failureDetail, resolveFailureMessage } from '@/resolve.js';
 import { DepsInstaller } from '@/services/deps-installer.js';
@@ -48,17 +49,24 @@ function liftBackup<A>(
   });
 }
 
+/**
+ * Back up what the run writes. The backups go in `.xtarterize/`, so this is
+ * also where it gets ignored (ADR 047): first, so that undoing a run that
+ * edits `.gitignore` keeps the entry.
+ */
 function backupPlanFiles(
   cwd: string,
   files: Array<string>
 ): Effect.Effect<void, BackupError> {
   return Effect.gen(function* () {
+    if (files.length === 0) {
+      return;
+    }
+    yield* Effect.promise(() => ensureXtarterizeGitignore(cwd));
     for (const filepath of files) {
       yield* liftBackup(filepath, () => backupFile(cwd, filepath));
     }
-    if (files.length > 0) {
-      yield* liftBackup('run-manifest', () => writeRunManifest(cwd, files));
-    }
+    yield* liftBackup('run-manifest', () => writeRunManifest(cwd, files));
   });
 }
 

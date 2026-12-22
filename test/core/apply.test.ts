@@ -124,11 +124,16 @@ describe('executePlan', () => {
       );
       expect(backupIndex['test.txt']).toHaveLength(1);
       await expect(
+        fs.readFile(path.join(tmpDir, '.gitignore'), 'utf-8')
+      ).resolves.toContain('/.xtarterize/');
+      await expect(
         fs.readFile(path.join(tmpDir, 'test.txt'), 'utf-8')
       ).resolves.toBe('after');
     });
   });
+});
 
+describe('executePlan', () => {
   test('reports a failed apply and continues with the remaining entries', async () => {
     await withProject(projectFiles, async ({ cwd: tmpDir, profile }) => {
       const goodApply = vi.fn(() => Effect.void);
@@ -144,6 +149,10 @@ describe('executePlan', () => {
       expect(result.applied).toBe(1);
       expect(result.errors).toEqual(['mock/plan-fail: entry failure']);
       expect(goodApply).toHaveBeenCalledTimes(1);
+      // Neither task writes files, so there are no backups to ignore.
+      await expect(
+        fs.access(path.join(tmpDir, '.gitignore'))
+      ).rejects.toThrow();
     });
   });
 });
