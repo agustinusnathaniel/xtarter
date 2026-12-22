@@ -7,7 +7,8 @@
 //   so a change anywhere in a workspace package also counts as a change to its dist/ files;
 // - some tests spawn a built CLI instead of importing it, so they run whenever any workspace
 //   package changes;
-// - the published skill test reads skills/ as text, so a skills/ change runs it.
+// - the published skill test reads skills/ and the docs task overview page as text, so a change
+//   to either runs it (the docs page sits under apps/docs/, which is otherwise left to the Docs job).
 // Files that tests read without importing (fixtures, templates, the lockfile) are listed in
 // forceRerunTriggers in vite.config.ts, which makes Vitest run everything.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -24,6 +25,8 @@ const SUITES = [
 ];
 const WORKSPACE_ROOTS = ['apps', 'packages'];
 const PUBLISHED_SKILL_TEST = 'test/integration/published-skill.test.ts';
+const DOCS_TASK_OVERVIEW =
+  'apps/docs/src/content/docs/xtarterize/guide/tasks/overview.mdx';
 const DIST_REFERENCE = /(?:apps|packages)\/[^/'"]+\/dist\//u;
 
 function vitest(args: Array<string>): never {
@@ -45,7 +48,7 @@ if (!base) {
   vitest(['run', ...SUITES]);
 }
 
-const changed = execFileSync(
+const allChanged = execFileSync(
   'git',
   ['diff', '--name-only', '--no-renames', base],
   {
@@ -53,9 +56,9 @@ const changed = execFileSync(
   }
 )
   .split('\n')
-  .filter(Boolean)
-  // The Docs job runs test/docs against the docs app in full.
-  .filter((path) => !path.startsWith('apps/docs/'));
+  .filter(Boolean);
+// The Docs job runs test/docs against the docs app in full.
+const changed = allChanged.filter((path) => !path.startsWith('apps/docs/'));
 
 const workspaces = WORKSPACE_ROOTS.flatMap((root) =>
   readdirSync(root).map((name) => `${root}/${name}`)
@@ -76,7 +79,9 @@ const related = [
   ...changed,
   ...touched.flatMap((dir) => listFiles(join(dir, 'dist'))),
   ...(touched.length > 0 ? spawning : []),
-  ...(changed.some((path) => path.startsWith('skills/'))
+  ...(allChanged.some(
+    (path) => path.startsWith('skills/') || path === DOCS_TASK_OVERVIEW
+  )
     ? [PUBLISHED_SKILL_TEST]
     : []),
 ];

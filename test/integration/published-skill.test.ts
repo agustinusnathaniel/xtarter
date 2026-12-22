@@ -1,6 +1,7 @@
 // The xtarterize agent skill in skills/ ships to users, so its task and command references must
-// match what the CLI actually offers. This replaces the CONTRIBUTING.md reminder to update the
-// skill by hand when commands or the task catalog change.
+// match what the CLI actually offers. The docs task overview tables are checked the same way.
+// This replaces the CONTRIBUTING.md reminder to update them by hand when commands or the task
+// catalog change.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { getAllTasks } from '@xtarterize/tasks';
@@ -8,7 +9,11 @@ import { describe, expect } from 'vite-plus/test';
 
 const TASK_REFERENCE = 'skills/xtarterize/references/tasks.md';
 const COMMAND_REFERENCE = 'skills/xtarterize/references/commands.md';
-const TASK_ID = /`(?<id>[a-z0-9-]+\/[a-z0-9-]+)`/gu;
+const DOCS_TASK_OVERVIEW =
+  'apps/docs/src/content/docs/xtarterize/guide/tasks/overview.mdx';
+// Task IDs in hand-written tables only. Prose can mention other `owner/repo`
+// IDs, such as skill repositories, that are not tasks.
+const TABLE_TASK_ID = /^\|[^`\n]*`(?<id>[a-z0-9-]+\/[a-z0-9-]+)`/gmu;
 const TASK_COUNT = /All (?<count>\d+) built-in tasks/u;
 const USAGE_LINE = /USAGE\s+xtarterize (?<commands>[a-z|]+)/u;
 // SGR color codes the CLI prints around its help text.
@@ -25,21 +30,28 @@ function cliCommands(): Array<string> {
   return help.match(USAGE_LINE)?.groups?.commands.split('|') ?? [];
 }
 
+function expectTaskCatalog(text: string): void {
+  const documented = new Set(
+    [...text.matchAll(TABLE_TASK_ID)].map((m) => m.groups?.id)
+  );
+  const registered = new Set(getAllTasks().map((task) => task.id));
+
+  expect([...registered].filter((id) => !documented.has(id))).toEqual([]);
+  expect([...documented].filter((id) => !registered.has(id ?? ''))).toEqual([]);
+}
+
 describe('published xtarterize skill', () => {
   test('task reference lists exactly the registered tasks', () => {
     const reference = readFileSync(TASK_REFERENCE, 'utf8');
-    const documented = new Set(
-      [...reference.matchAll(TASK_ID)].map((m) => m.groups?.id)
-    );
-    const registered = new Set(getAllTasks().map((task) => task.id));
 
-    expect([...registered].filter((id) => !documented.has(id))).toEqual([]);
-    expect([...documented].filter((id) => !registered.has(id ?? ''))).toEqual(
-      []
-    );
+    expectTaskCatalog(reference);
     expect(Number(reference.match(TASK_COUNT)?.groups?.count)).toBe(
-      registered.size
+      getAllTasks().length
     );
+  });
+
+  test('docs task overview lists exactly the registered tasks', () => {
+    expectTaskCatalog(readFileSync(DOCS_TASK_OVERVIEW, 'utf8'));
   });
 
   test('command reference covers every CLI command', () => {

@@ -4,7 +4,7 @@ Thanks for your interest in contributing to xtarterize!
 
 ## Quick Start
 
-Use Node.js 24 or later. From the repository root:
+Use the Node version pinned in `.nvmrc` and `devEngines` in `package.json`; pnpm downloads that version when needed. Node 24 or later (`>=24`) is only the floor for the published CLIs, not the version to develop with. From the repository root:
 
 ```bash
 pnpm install
@@ -19,20 +19,24 @@ pre-push hook runs it too.
 ## Project Structure
 
 ```
-packages/core/      # Detection engine, task interface, utilities
-packages/patchers/  # JSON/YAML merge, AST patching
-packages/tasks/     # All task implementations + templates
-apps/xtarterize/     # CLI entry point, commands, UI
-apps/docs/          # Documentation site (Astro + Starlight)
-test/               # Shared test fixtures and test suites
+packages/config/             # Shared Biome, Oxlint, and Oxfmt configs
+packages/core/               # Detection engine, task interface, utilities
+packages/patchers/           # JSON/YAML merge, AST patching
+packages/tasks/              # All task implementations + templates
+apps/xtarterize/             # CLI entry point, commands, UI
+apps/create-xtarter-app/     # Scaffolding CLI
+apps/xtarter-create/         # vp create integration
+apps/docs/                   # Documentation site (Astro + Starlight)
+test/                        # Shared test fixtures and test suites
 ```
 
 ## Adding a New Task
 
 1. Declare the task with `defineTask()` from `packages/tasks/src/factory/define-task.ts`; the `Task` contract in `packages/core/src/_base.ts` is a single interface whose methods return Effects requiring `TaskServices`
-2. Create your task file in `packages/tasks/src/<category>/<task>.ts`
+2. Create the task file in its category folder under `packages/tasks/src/`
 3. Import it into `packages/tasks/src/index.ts` and register it in `taskRegistry`
-4. Add or update tests only when they provide meaningful regression protection. Extend the nearest existing suite when possible.
+4. Add the task to the skill reference (`skills/xtarterize/references/tasks.md`) and to the docs task tables (`apps/docs/src/content/docs/xtarterize/guide/tasks/overview.mdx`). The published-skill test fails and names any missing or stale task ID.
+5. Add or update tests only when they provide meaningful regression protection. Extend the nearest existing suite when possible.
 
 A task spec declares metadata, applicability, targets (the files it contributes), actions (effects with no file diff), and dependencies. It resolves once, so status, diffs, apply, and deps cannot disagree. Tasks never write files themselves: the factory does, and a lint rule rejects direct writes from task code.
 
