@@ -5,7 +5,7 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, run, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 const EXPECTED_DEV_ENGINES = {
@@ -30,7 +30,7 @@ const devEnginesCases: Array<DevEnginesCase> = [
     },
     name: 'skips when devEngines already matches',
     verify: async ({ cwd, profile }) => {
-      const status = await run(packageEnginesTask.check(cwd, profile));
+      const status = await statusOf(packageEnginesTask, cwd, profile);
       expect(status).toBe('skip');
     },
   },
@@ -46,7 +46,7 @@ const devEnginesCases: Array<DevEnginesCase> = [
     },
     name: 'skips when devEngines already exists (merge keeps existing values)',
     verify: async ({ cwd, profile }) => {
-      const status = await run(packageEnginesTask.check(cwd, profile));
+      const status = await statusOf(packageEnginesTask, cwd, profile);
       expect(status).toBe('skip');
     },
   },
@@ -57,7 +57,7 @@ const devEnginesCases: Array<DevEnginesCase> = [
     },
     name: 'derives runtime floor from .nvmrc',
     verify: async ({ cwd, profile }) => {
-      const diffs = await run(packageEnginesTask.dryRun(cwd, profile));
+      const diffs = await diffsOf(packageEnginesTask, cwd, profile);
       expect(diffs.length).toBe(1);
       expect(JSON.parse(diffs[0].after).devEngines).toEqual({
         packageManager: { name: 'pnpm', version: '>=11' },
@@ -74,7 +74,7 @@ const devEnginesCases: Array<DevEnginesCase> = [
     },
     name: 'derives runtime floor from engines.node',
     verify: async ({ cwd, profile }) => {
-      const diffs = await run(packageEnginesTask.dryRun(cwd, profile));
+      const diffs = await diffsOf(packageEnginesTask, cwd, profile);
       expect(diffs.length).toBe(1);
       expect(JSON.parse(diffs[0].after).devEngines).toEqual({
         packageManager: { name: 'pnpm', version: '>=11' },
@@ -91,7 +91,7 @@ const devEnginesCases: Array<DevEnginesCase> = [
     },
     name: 'derives package manager floor from packageManager field',
     verify: async ({ cwd, profile }) => {
-      const diffs = await run(packageEnginesTask.dryRun(cwd, profile));
+      const diffs = await diffsOf(packageEnginesTask, cwd, profile);
       expect(diffs.length).toBe(1);
       const devEngines = JSON.parse(diffs[0].after).devEngines;
       expect(devEngines.packageManager.version).toBe('>=11.8.0');
@@ -114,8 +114,10 @@ const devEnginesCases: Array<DevEnginesCase> = [
 describe('packageEnginesTask', () => {
   test('dryRun shows devEngines diff', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const diffs = await run(
-      packageEnginesTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const diffs = await diffsOf(
+      packageEnginesTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     expect(diffs.length).toBe(1);
     expect(diffs[0].filepath).toBe('package.json');

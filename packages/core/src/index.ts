@@ -5,6 +5,7 @@ export type {
   TaskChoiceOption,
   TaskChoices,
   TaskDep,
+  TaskResolution,
   TaskScope,
   TaskSearchMeta,
   TaskServices,
@@ -37,7 +38,7 @@ export type {
   ProjectProfile,
 } from '@/detect.js';
 // Detection functions - only re-export what users need
-export { detectPackageManager, detectProject } from '@/detect.js';
+export { detectProject } from '@/detect.js';
 export type {
   DiagnosticCheck,
   DiagnosticGroup,
@@ -57,14 +58,16 @@ export type { InquiryResult } from '@/inquiry/types.js';
 export { createInvocationGuard } from '@/invocation-guard.js';
 export type { PreflightError } from '@/preflight.js';
 export { runPreflight } from '@/preflight.js';
+export type { ResolvedTask } from '@/resolve.js';
 export {
   failureDetail,
+  resolveFailureMessage,
   resolveProjectTasks,
-  resolveTaskStatuses,
   resolveTasks,
+  selectApplicableTasks,
 } from '@/resolve.js';
 // Persisted task selection from `.xtarterizerc` / the package.json key
-export type { TaskSelectionConfig } from '@/selection.js';
+export type { TaskSelectionConfig, TaskSelectionInput } from '@/selection.js';
 export {
   applyTaskSelection,
   loadSelectionConfig,

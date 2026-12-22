@@ -5,10 +5,16 @@ import {
 } from '@tasks/agent/skills-install.js';
 import type { FixtureName } from '@test/helpers/project.js';
 import { fixtureDir, fixtureProfile } from '@test/helpers/project.js';
-import { recordingProcessRunner, run, runWith } from '@test/helpers/run.js';
+import {
+  diffsOf,
+  recordingProcessRunner,
+  run,
+  runWith,
+  statusOf,
+} from '@test/helpers/run.js';
 import { withSkillsProject } from '@test/helpers/skills-project.js';
 import type { ProjectProfile } from '@xtarterize/core';
-import { detectProject, planTasks } from '@xtarterize/core';
+import { detectProject } from '@xtarterize/core';
 import { Duration } from 'effect';
 import { beforeEach, describe, expect } from 'vite-plus/test';
 
@@ -47,22 +53,18 @@ describe('skillsInstallTask', () => {
 
   test('returns new on clean react fixture with react skills', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const status = await run(
-      skillsInstallTask.check(fixtureDir('react-vite-tailwind'), profile)
+    const status = await statusOf(
+      skillsInstallTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     expect(status).toBe('new');
   });
 
-  test('dryRun reports no file diff and the plan backs up nothing', async () => {
+  test('reports no file diff', async () => {
     const cwd = fixtureDir('react-vite-tailwind');
     const profile = await fixtureProfile('react-vite-tailwind');
-    await expect(run(skillsInstallTask.dryRun(cwd, profile))).resolves.toEqual(
-      []
-    );
-    const plan = await run(
-      planTasks({ cwd, profile, tasks: [skillsInstallTask] })
-    );
-    expect(plan.files).toEqual([]);
+    await expect(diffsOf(skillsInstallTask, cwd, profile)).resolves.toEqual([]);
   });
 });
 
@@ -194,8 +196,10 @@ describe('skillsInstallTask', () => {
   test('returns new for node-only projects with general skills', async () => {
     const profile = await fixtureProfile('node-only');
     expect(skillsInstallTask.applicable(profile)).toBe(true);
-    const status = await run(
-      skillsInstallTask.check(fixtureDir('node-only'), profile)
+    const status = await statusOf(
+      skillsInstallTask,
+      fixtureDir('node-only'),
+      profile
     );
     expect(status).toBe('new');
   });
@@ -212,7 +216,7 @@ describe('skillsInstallTask', () => {
   test('returns patch when some skills are already installed', async () => {
     await withSkillsProject({ skillDirs: ['react-dev'] }, async (tmpDir) => {
       const profile = await detectProject(tmpDir);
-      const status = await run(skillsInstallTask.check(tmpDir, profile));
+      const status = await statusOf(skillsInstallTask, tmpDir, profile);
 
       expect(status).toBe('patch');
     });
@@ -511,7 +515,7 @@ describe('skillsInstallTask choices', () => {
     expect(reactValues).toContain('vercel-react-best-practices');
 
     const restricted = choices.restrict(['vercel-react-best-practices']);
-    await expect(run(restricted.check(cwd, profile))).resolves.toBe('new');
+    await expect(statusOf(restricted, cwd, profile)).resolves.toBe('new');
 
     runner.reset();
     await runWith(runner.layer, restricted.apply(cwd, profile));

@@ -8,15 +8,27 @@ import { formatRunResult } from '@/ui/json-formatter.js';
 import type { RuntimeContext } from '@/utils/runtime.js';
 import { printTiming } from '@/utils/timing-display.js';
 
-function reportRunOutcome(
-  outcome: SessionOutcome,
-  runtime: RuntimeContext
-): void {
-  if (runtime.format === 'json') {
-    console.log(formatRunResult(outcome));
-    return;
+function reportJson(outcome: SessionOutcome): void {
+  switch (outcome.kind) {
+    case 'dry-run':
+      displayDiffs(outcome.diffs, 'json', outcome.errors);
+      return;
+    case 'cancelled':
+      console.log(
+        JSON.stringify({
+          cancelled: true,
+          errors: [],
+          message: outcome.message,
+          ok: false,
+        })
+      );
+      return;
+    default:
+      console.log(formatRunResult(outcome));
   }
+}
 
+function reportTerminal(outcome: SessionOutcome, quiet: boolean): void {
   switch (outcome.kind) {
     case 'apply':
       console.log('');
@@ -27,18 +39,13 @@ function reportRunOutcome(
           logError(`  - ${error}`);
         }
       }
-      if (!runtime.quiet) {
-        printTiming(outcome.timing, outcome.applyTiming, {
-          recordTiming: outcome.recordTiming,
-        });
-      }
-      return;
+      break;
+    case 'dry-run':
+      displayDiffs(outcome.diffs);
+      break;
     case 'empty':
       logSuccess(outcome.message ?? '');
-      if (!runtime.quiet) {
-        printTiming(outcome.timing);
-      }
-      return;
+      break;
     case 'blocked':
       for (const error of outcome.errors) {
         logError(error);
@@ -47,23 +54,14 @@ function reportRunOutcome(
         logInfo(outcome.hint);
       }
       return;
-    default:
+    case 'cancelled':
+      logInfo(outcome.message ?? '');
       return;
   }
-}
-
-function reportDryRun(outcome: SessionOutcome, runtime: RuntimeContext): void {
-  for (const error of outcome.errors) {
-    logError(`Failed to dryRun ${error}`);
-  }
-  const failures = outcome.dryRunFailures ?? 0;
-  if (runtime.format === 'json') {
-    displayDiffs(outcome.diffs, 'json', failures, outcome.errors);
-    return;
-  }
-  displayDiffs(outcome.diffs, 'terminal', failures);
-  if (!runtime.quiet) {
-    printTiming(outcome.timing);
+  if (!quiet) {
+    printTiming(outcome.timing, outcome.applyTiming, {
+      recordTiming: outcome.recordTiming,
+    });
   }
 }
 
@@ -72,29 +70,15 @@ export function reportSessionOutcome(
   outcome: SessionOutcome,
   runtime: RuntimeContext
 ): void {
-  switch (outcome.kind) {
-    case 'apply':
-    case 'blocked':
-    case 'empty':
-      reportRunOutcome(outcome, runtime);
-      return;
-    case 'dry-run':
-      reportDryRun(outcome, runtime);
-      return;
-    case 'cancelled':
-      if (runtime.format === 'json') {
-        console.log(
-          JSON.stringify({
-            cancelled: true,
-            errors: [],
-            message: outcome.message ?? 'Cancelled',
-            ok: false,
-          })
-        );
-        return;
-      }
-      logInfo(outcome.message ?? 'Cancelled');
-      return;
+  if (outcome.kind === 'dry-run') {
+    for (const error of outcome.errors) {
+      logError(error);
+    }
+  }
+  if (runtime.format === 'json') {
+    reportJson(outcome);
+  } else {
+    reportTerminal(outcome, runtime.quiet);
   }
 }
 

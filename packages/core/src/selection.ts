@@ -86,7 +86,7 @@ export function loadSelectionConfig(
   );
 }
 
-interface TaskSelectionInput {
+export interface TaskSelectionInput {
   /** CLI `--only` flag value (comma-separated), if provided */
   cliOnly?: string;
   /** CLI `--skip` flag value (comma-separated), if provided */

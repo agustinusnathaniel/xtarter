@@ -1,8 +1,8 @@
 import { sharedConfigPackage } from '@xtarter/config';
-import type { ProjectProfile } from '@xtarterize/core';
+import type { ProjectProfile, TaskDep } from '@xtarterize/core';
 import { fileExists, readFile } from '@xtarterize/core';
 
-import type { DepResolver, TaskDep } from '@/factory/define-task.js';
+import type { DepResolver } from '@/factory/define-task.js';
 import { resolveTaskFile } from '@/factory/utils.js';
 
 /**
@@ -64,9 +64,9 @@ export function lintTaskDeps(
   resolveFile: (profile: ProjectProfile) => LintDepsFile,
   conditional: Array<ConditionalDep> = []
 ): DepResolver {
-  return async (resolution, { cwd, profile }) => {
+  return async (diffs, { cwd, profile }) => {
     const file = resolveFile(profile);
-    const pending = resolution.diffs[0]?.after;
+    const pending = diffs[0]?.after;
     const text =
       pending ?? (await readTargetText(cwd, file.filepath, file.extensions));
     if (text === null) {

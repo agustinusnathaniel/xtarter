@@ -1,188 +1,121 @@
-import type { Task, TaskStatus } from '@xtarterize/core';
-import { logInfo, statusTag } from '@xtarterize/core';
+import type { ResolvedTask, Task } from '@xtarterize/core';
+import { logInfo, resolveFailureMessage, statusTag } from '@xtarterize/core';
 import { Effect } from 'effect';
 
-import type { RunSingleTaskOptions } from '@/commands/add/types.js';
+import type { RunCommandArgs } from '@/commands/run-command.js';
 import type { CliError, CliServices } from '@/runtime.js';
-import type { CommandSession, SessionTaskOutcome } from '@/session.js';
+import type { CommandSession } from '@/session.js';
 import { displayDiffs } from '@/ui/diff-display.js';
 import { mergeFileDiffs } from '@/ui/merge-file-diffs.js';
-import type { PromptError } from '@/ui/prompter.js';
 import { Prompter } from '@/ui/prompter.js';
 import { refineTaskChoices } from '@/ui/task-choices.js';
 
-function reportMissingTask(options: {
-  allTasks: Array<Task>;
-  jsonMode: boolean;
-  session: CommandSession;
-  taskId: string;
-}): void {
-  const { allTasks, jsonMode, session, taskId } = options;
-  const message = `Task "${taskId}" not found`;
-  session.reportOutcome(session.blocked(message, { taskId }));
-  if (!jsonMode) {
-    logInfo('Available tasks:');
-    for (const task of allTasks) {
-      console.log(`  ${task.id}`);
-    }
-  }
-}
-
-function reportNotApplicable(session: CommandSession, taskId: string): void {
-  session.reportOutcome(
-    session.empty(`Task "${taskId}" is not applicable for this project`, {
-      taskId,
-      taskStatus: 'not-applicable',
-    })
-  );
-}
-
-function reportCheckError(
+/** Narrow, preview, and confirm the task; `null` when it should not apply. */
+function confirmTask(
   session: CommandSession,
-  taskId: string,
-  detail: string
-): void {
-  const message = `Failed to check ${taskId}: ${detail}`;
-  session.reportOutcome(session.blocked(message, { taskId }));
-}
-
-function reportSkip(
-  session: CommandSession,
-  taskId: string,
-  status: SessionTaskOutcome
-): void {
-  session.reportOutcome(
-    session.empty('Already conformant', { taskId, taskStatus: status })
-  );
-}
-
-function reportConflict(session: CommandSession, taskId: string): void {
-  session.reportOutcome(
-    session.blocked(
-      `Task "${taskId}" conflicts with existing configuration and was not applied`,
-      {
-        hint: 'Resolve the conflict manually, then re-run to apply.',
-        taskId,
-        taskStatus: 'conflict',
-      }
-    )
-  );
-}
-
-function confirmApply(): Effect.Effect<boolean | null, PromptError, Prompter> {
-  return Effect.flatMap(Prompter, (prompter) =>
-    prompter.confirm({ message: 'Apply this change?' })
-  );
-}
-
-function executeTask(options: {
-  includeConflicts: boolean;
-  recordTiming: boolean;
-  session: CommandSession;
-  status: TaskStatus;
-  task: Task;
-}): Effect.Effect<void, CliError, CliServices> {
+  resolved: ResolvedTask
+): Effect.Effect<Task | null, CliError, CliServices> {
   return Effect.gen(function* () {
-    const { includeConflicts, recordTiming, session, status, task } = options;
-    const { runtime } = session;
-
-    let effective = task;
-    if (!runtime.quiet) {
-      const refined = yield* refineTaskChoices(
-        [task],
-        session.runtime.cwd,
-        session.profile
-      );
-      if (refined === null) {
-        session.reportOutcome(session.cancelled());
-        return;
-      }
-      const [first] = refined;
-      if (first === undefined) {
-        return;
-      }
-      effective = first;
-    }
-
-    const plan = yield* session.plan({ includeConflicts, tasks: [effective] });
-    if (!runtime.quiet) {
-      // Plan diffs are raw before/after pairs; merging adds the stats and
-      // hunks the preview renders, matching `diff` and `--dry-run`.
-      displayDiffs(
-        mergeFileDiffs(plan.entries[0]?.diffs ?? []),
-        runtime.format
-      );
-      const proceed = yield* confirmApply();
-      if (proceed === null) {
-        session.reportOutcome(session.cancelled());
-        return;
-      }
-      if (!proceed) {
-        return;
-      }
-    }
-
-    const result = yield* session.execute(plan);
-    // Only this task's own failure may fail the run. Session-wide check errors
-    // belong to unrelated tasks; the requested task's own check error is already
-    // reported before execution by `runSingleTask`.
-    session.reportOutcome(
-      session.outcomeFor(result, {
-        includeCheckErrors: false,
-        recordTiming,
-        taskId: task.id,
-        taskStatus: status,
-      })
+    const { profile, runtime } = session;
+    const refined = yield* refineTaskChoices(
+      [resolved.task],
+      runtime.cwd,
+      profile
     );
+    if (refined === null) {
+      session.reportIdle('cancelled', 'Cancelled');
+      return null;
+    }
+    const [task] = refined;
+    if (task === undefined) {
+      return null;
+    }
+    const preview =
+      task === resolved.task ? [resolved] : yield* session.resolve([task]);
+    displayDiffs(mergeFileDiffs(preview.flatMap((entry) => entry.diffs)));
+
+    const prompter = yield* Prompter;
+    const proceed = yield* prompter.confirm({ message: 'Apply this change?' });
+    if (proceed === null) {
+      session.reportIdle('cancelled', 'Cancelled');
+    }
+    return proceed ? task : null;
   });
 }
 
-/** Add one named task as one program: plan, confirm, execute. */
+/** `add <taskId>`: find the task, confirm it, and apply it. */
 export function runSingleTask(
-  options: RunSingleTaskOptions
+  session: CommandSession,
+  taskId: string,
+  args: RunCommandArgs
 ): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
-    const { includeConflicts, recordTiming, session, taskId } = options;
-    const { allTasks, runtime, statuses } = session;
-    const jsonMode = runtime.format === 'json';
+    const { allTasks, profile, runtime } = session;
 
-    const task = allTasks.find((entry) => entry.id === taskId);
-    if (!task) {
-      reportMissingTask({ allTasks, jsonMode, session, taskId });
+    const named = allTasks.find((entry) => entry.id === taskId);
+    if (!named) {
+      session.reportIdle('blocked', `Task "${taskId}" not found`, { taskId });
+      if (runtime.format !== 'json') {
+        logInfo('Available tasks:');
+        for (const { id } of allTasks) {
+          console.log(`  ${id}`);
+        }
+      }
+      return;
+    }
+    if (!named.applicable(profile)) {
+      session.reportIdle(
+        'empty',
+        `Task "${taskId}" is not applicable for this project`,
+        { taskId, taskStatus: 'not-applicable' }
+      );
       return;
     }
 
-    if (!task.applicable(session.profile)) {
-      reportNotApplicable(session, taskId);
+    // An applicable task can be missing from the session: its monorepo scope
+    // excludes it from bulk runs, but naming it is an explicit request.
+    const resolved =
+      session.tasks.find((entry) => entry.task.id === taskId) ??
+      (yield* session.resolve([named]))[0];
+    if (resolved.error !== undefined) {
+      session.reportIdle('blocked', resolveFailureMessage(resolved), {
+        taskId,
+      });
       return;
     }
 
-    const checkError = session.checkErrors.get(task.id);
-    if (checkError) {
-      reportCheckError(session, task.id, checkError);
-      return;
-    }
-
-    const status = statuses.get(task.id) ?? 'new';
+    const { status } = resolved;
     if (!runtime.quiet) {
-      console.log(`${statusTag(status)} ${task.id}`);
+      console.log(`${statusTag(status)} ${taskId}`);
     }
-
     if (status === 'skip') {
-      reportSkip(session, taskId, status);
+      session.reportIdle('empty', 'Already conformant', {
+        taskId,
+        taskStatus: status,
+      });
       return;
     }
-    if (status === 'conflict' && !includeConflicts) {
-      reportConflict(session, taskId);
+    if (status === 'conflict' && !args.includeConflicts) {
+      session.reportIdle(
+        'blocked',
+        `Task "${taskId}" conflicts with existing configuration and was not applied`,
+        {
+          hint: 'Resolve the conflict manually, then re-run to apply.',
+          taskId,
+          taskStatus: status,
+        }
+      );
       return;
     }
 
-    yield* executeTask({
-      includeConflicts,
-      recordTiming,
-      session,
-      status,
-      task,
+    const task = runtime.quiet ? named : yield* confirmTask(session, resolved);
+    if (task === null) {
+      return;
+    }
+    const outcome = yield* session.apply([task], {
+      includeConflicts: args.includeConflicts,
+      recordTiming: args.timing,
     });
+    session.reportOutcome({ ...outcome, taskId, taskStatus: status });
   });
 }

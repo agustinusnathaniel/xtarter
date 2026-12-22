@@ -61,14 +61,9 @@ export type TaskTarget =
 
 export interface ResolvedTarget {
   diff: FileDiff | null;
-  status: TaskStatus;
-}
-
-/** A resolved target plus the existence fact the dependency projection needs. */
-export interface TargetDraft {
   /** True when the target file exists, including when it is zero bytes. */
   exists: boolean;
-  target: ResolvedTarget;
+  status: TaskStatus;
 }
 
 export interface ResolveContext {
@@ -101,21 +96,21 @@ async function resolveFileState(
   };
 }
 
-/** Project the status policy and the skip rule onto the shared draft shape. */
-function buildDraft(
+/** Project the status policy and the skip rule onto the shared shape. */
+function buildTarget(
   state: FileState,
   after: string,
   status: TaskStatus
-): TargetDraft {
+): ResolvedTarget {
   const { before, exists, filepath } = state;
   const diff = status === 'skip' ? null : { after, before, filepath };
-  return { exists, target: { diff, status } };
+  return { diff, exists, status };
 }
 
 async function resolveTextTarget(
   target: TextTarget,
   context: ResolveContext
-): Promise<TargetDraft> {
+): Promise<ResolvedTarget> {
   const { cwd, profile } = context;
   const state = await resolveFileState(cwd, target);
   const { before } = state;
@@ -127,7 +122,7 @@ async function resolveTextTarget(
       : 'conflict'
     : 'new';
   const status = target.policy?.({ after, before }, profile) ?? fallback;
-  return buildDraft(state, after, status);
+  return buildTarget(state, after, status);
 }
 
 function mergeIncoming(
@@ -143,7 +138,7 @@ function mergeIncoming(
 async function resolveJsonMergeTarget(
   target: JsonMergeTarget,
   context: ResolveContext
-): Promise<TargetDraft> {
+): Promise<ResolvedTarget> {
   const { cwd, profile } = context;
   const state = await resolveFileState(cwd, target);
   const { before } = state;
@@ -158,7 +153,7 @@ async function resolveJsonMergeTarget(
       : 'patch'
     : 'new';
   const status = target.policy?.({ after, before }, profile) ?? fallback;
-  return buildDraft(state, after, status);
+  return buildTarget(state, after, status);
 }
 
 function packageJsonAsJsonMerge(target: PackageJsonTarget): JsonMergeTarget {
@@ -174,15 +169,12 @@ function packageJsonAsJsonMerge(target: PackageJsonTarget): JsonMergeTarget {
 async function resolveTransformTarget(
   target: TransformTarget,
   context: ResolveContext
-): Promise<TargetDraft> {
+): Promise<ResolvedTarget> {
   const { cwd, profile } = context;
   const state = await resolveFileState(cwd, target);
   if (!state.exists) {
     // A transform cannot create content, so an absent file has no diff.
-    return {
-      exists: false,
-      target: { diff: null, status: 'new' },
-    };
+    return { diff: null, exists: false, status: 'new' };
   }
   const before = state.before ?? '';
   const transformed = target.transform(before, profile);
@@ -190,13 +182,13 @@ async function resolveTransformTarget(
   const fallback: TaskStatus =
     transformed === null || after === before ? 'skip' : 'patch';
   const status = target.policy?.({ after, before }, profile) ?? fallback;
-  return buildDraft(state, after, status);
+  return buildTarget(state, after, status);
 }
 
 export function resolveTarget(
   target: TaskTarget,
   context: ResolveContext
-): Promise<TargetDraft> {
+): Promise<ResolvedTarget> {
   switch (target.kind) {
     case 'text':
       return resolveTextTarget(target, context);

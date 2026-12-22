@@ -1,8 +1,7 @@
-import type { Framework, ProjectProfile } from '@xtarterize/core';
+import type { Framework, ProjectProfile, TaskDep } from '@xtarterize/core';
 import { collectDependencyVersions } from '@xtarterize/core';
 import type { PackageJson } from 'pkg-types';
 
-import type { TaskDep } from '@/factory/define-task.js';
 import { defineTask } from '@/factory/define-task.js';
 import { extractTool } from '@/factory/equivalence.js';
 import type {
@@ -300,7 +299,7 @@ async function resolvePackageScripts(
 export const packageScriptsTask = defineTask({
   applicable: () => true,
   configTargets: ['package.json'],
-  deps: async (_resolution, { cwd, profile }) =>
+  deps: async (_diffs, { cwd, profile }) =>
     (await resolvePackageScripts(cwd, profile)).deps,
   group: 'Scripts',
   id: 'scripts/package-scripts',

@@ -1,4 +1,4 @@
-import type { DiagnosticCheck, Task, TaskStatus } from '@xtarterize/core';
+import type { DiagnosticCheck, ResolvedTask } from '@xtarterize/core';
 
 /**
  * Format non-conformant tasks and failing diagnostics as GitHub Actions
@@ -7,14 +7,12 @@ import type { DiagnosticCheck, Task, TaskStatus } from '@xtarterize/core';
  * https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/troubleshooting-workflow-commands
  */
 export function formatCheckAnnotations(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>,
+  tasks: Array<ResolvedTask>,
   diagnostics: Array<DiagnosticCheck>
 ): string {
   const lines: Array<string> = [];
 
-  for (const task of tasks) {
-    const status = statuses.get(task.id) ?? 'new';
+  for (const { status, task } of tasks) {
     if (status === 'skip') {
       continue;
     }

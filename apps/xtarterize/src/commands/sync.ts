@@ -12,7 +12,6 @@ export function syncProgram(
 ): Effect.Effect<void, CliError, CliServices> {
   return runCommand(args, {
     actionableStatuses: ['patch', 'conflict'],
-    confirmMessage: 'How would you like to proceed?',
     emptyMessage: 'No updates available',
   });
 }

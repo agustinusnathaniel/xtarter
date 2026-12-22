@@ -1,6 +1,6 @@
+import type { Task } from '@xtarterize/core';
 import { mergeJson } from '@xtarterize/patchers';
 
-import type { DefinedTask } from '@/factory/define-task.js';
 import { defineTask } from '@/factory/define-task.js';
 import type { LintTaskOptions } from '@/lint/config-form.js';
 import {
@@ -73,7 +73,7 @@ function migrateNurseryTestIt(config: object): object {
   return changed ? { ...config, overrides: migrated } : config;
 }
 
-export function createBiomeTask(options: LintTaskOptions = {}): DefinedTask {
+export function createBiomeTask(options: LintTaskOptions = {}): Task {
   return defineTask({
     applicable: (profile) =>
       !(

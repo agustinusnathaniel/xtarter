@@ -18,7 +18,6 @@ function makeDryRunOutcome(
   return {
     applied: 0,
     diffs: [],
-    dryRunFailures: 2,
     errors: ['mock/boom: boom', 'mock/bam: bam'],
     kind: 'dry-run',
     ok: false,
@@ -49,7 +48,7 @@ describe('reporter dry-run JSON', () => {
   test('dry-run without errors emits an empty errors array', async () => {
     const { logs } = await captureConsole(() => {
       reportSessionOutcome(
-        makeDryRunOutcome({ dryRunFailures: 0, errors: [], ok: true }),
+        makeDryRunOutcome({ errors: [], ok: true }),
         makeRuntime()
       );
     });

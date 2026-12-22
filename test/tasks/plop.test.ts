@@ -1,6 +1,6 @@
 import { plopTask } from '@tasks/codegen/plop.js';
 import { fixtureDir, fixtureProfile } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 const fixture = 'react-vite-tailwind' as const;
@@ -12,16 +12,12 @@ describe('plopTask', () => {
   });
 
   test('returns new on clean fixture', async () => {
-    const status = await run(
-      plopTask.check(cwd, await fixtureProfile(fixture))
-    );
+    const status = await statusOf(plopTask, cwd, await fixtureProfile(fixture));
     expect(status).toBe('new');
   });
 
   test('renders generators with prompts and actions', async () => {
-    const diffs = await run(
-      plopTask.dryRun(cwd, await fixtureProfile(fixture))
-    );
+    const diffs = await diffsOf(plopTask, cwd, await fixtureProfile(fixture));
 
     expect(diffs[0].after).toContain("plop.setGenerator('component'");
     expect(diffs[0].after).toContain('prompts: [namePrompt]');

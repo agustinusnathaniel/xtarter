@@ -8,14 +8,16 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 describe('vscodeTask', () => {
   test('includes practical framework and styling settings', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const diffs = await run(
-      vscodeTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const diffs = await diffsOf(
+      vscodeTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     const settings = JSON.parse(
       diffs.find((d) => d.filepath.includes('settings.json'))?.after ?? '{}'
@@ -42,7 +44,7 @@ describe('vscodeTask', () => {
       },
       async ({ cwd, profile }) => {
         expect(profile.bundler).toBe('vite');
-        const diffs = await run(vscodeTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(vscodeTask, cwd, profile);
         const settings = JSON.parse(
           diffs.find((d) => d.filepath.includes('settings.json'))?.after ?? '{}'
         );
@@ -69,7 +71,7 @@ describe('vscodeTask', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const diffs = await run(vscodeTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(vscodeTask, cwd, profile);
         const extDiff = diffs.find((d) =>
           d.filepath.includes('extensions.json')
         );
@@ -86,7 +88,7 @@ describe('vscodeTask', () => {
 
   test('skips when settings and extensions already match', async () => {
     await withProject({}, async ({ cwd, profile }) => {
-      const settingsDiffs = await run(vscodeTask.dryRun(cwd, profile));
+      const settingsDiffs = await diffsOf(vscodeTask, cwd, profile);
       const settingsAfter = JSON.parse(
         settingsDiffs.find((d) => d.filepath.includes('settings.json'))
           ?.after ?? '{}'
@@ -106,7 +108,7 @@ describe('vscodeTask', () => {
         JSON.stringify(extAfter)
       );
 
-      const status = await run(vscodeTask.check(cwd, profile));
+      const status = await statusOf(vscodeTask, cwd, profile);
       expect(status).toBe('skip');
     });
   });
@@ -115,8 +117,10 @@ describe('vscodeTask', () => {
 describe('agentsMdTask', () => {
   test('renders minimal root with commands', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const [diff] = await run(
-      agentsMdTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const [diff] = await diffsOf(
+      agentsMdTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
 
     expect(diff.after).toContain('## Commands');

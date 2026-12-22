@@ -5,7 +5,7 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, statusOf } from '@test/helpers/run.js';
 import type { ProjectProfile, TaskStatus } from '@xtarterize/core';
 import { expect, test } from 'vite-plus/test';
 
@@ -70,7 +70,7 @@ async function runProjectCase(
   profile: ProjectProfile
 ): Promise<void> {
   if (testCase.status !== undefined) {
-    expect(await run(packageScriptsTask.check(cwd, profile))).toBe(
+    expect(await statusOf(packageScriptsTask, cwd, profile)).toBe(
       testCase.status
     );
   }
@@ -82,7 +82,7 @@ async function runProjectCase(
     return;
   }
 
-  const diffs = await run(packageScriptsTask.dryRun(cwd, profile));
+  const diffs = await diffsOf(packageScriptsTask, cwd, profile);
   const diff = diffs.find(
     (candidate) =>
       candidate.filepath === (testCase.afterFilepath ?? 'package.json')

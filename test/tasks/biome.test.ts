@@ -7,7 +7,7 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { depsOf, diffsOf, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 const biomeTask = createBiomeTask();
@@ -87,8 +87,10 @@ describe('biomeTask', () => {
 
   test('includes css.tailwindDirectives for tailwind projects', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const diffs = await run(
-      biomeTask.dryRun(fixtureDir('react-vite-tailwind'), profile)
+    const diffs = await diffsOf(
+      biomeTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     const config = JSON.parse(diffs[0].after ?? '{}');
     expect(config.css?.parser?.tailwindDirectives).toBe(true);
@@ -96,8 +98,10 @@ describe('biomeTask', () => {
 
   test('excludes css.tailwindDirectives for non-tailwind projects', async () => {
     const profile = await fixtureProfile('react-vite-no-styling');
-    const diffs = await run(
-      biomeTask.dryRun(fixtureDir('react-vite-no-styling'), profile)
+    const diffs = await diffsOf(
+      biomeTask,
+      fixtureDir('react-vite-no-styling'),
+      profile
     );
     const config = JSON.parse(diffs[0].after ?? '{}');
     expect(config.css).toBeUndefined();
@@ -108,7 +112,7 @@ describe('biomeTask config forms', () => {
   test('creates a managed config extending @xtarter/config by default', async () => {
     const profile = await fixtureProfile('react-vite-no-styling');
     const cwd = fixtureDir('react-vite-no-styling');
-    const diffs = await run(biomeTask.dryRun(cwd, profile));
+    const diffs = await diffsOf(biomeTask, cwd, profile);
     const config = JSON.parse(diffs[0].after ?? '{}');
     expect(config.extends).toEqual([
       '@xtarter/config/biome/core',
@@ -116,7 +120,7 @@ describe('biomeTask config forms', () => {
     ]);
     expect(config.linter).toBeUndefined();
     expect(config.files.includes).toContain('src/**/*');
-    const deps = await run(biomeTask.getDeps(cwd, profile));
+    const deps = await depsOf(biomeTask, cwd, profile);
     expect(deps.map((dep) => dep.depName)).toContain('@xtarter/config');
   });
 
@@ -124,14 +128,14 @@ describe('biomeTask config forms', () => {
     const profile = await fixtureProfile('react-vite-no-styling');
     const cwd = fixtureDir('react-vite-no-styling');
     const ejected = createBiomeTask({ eject: true });
-    const diffs = await run(ejected.dryRun(cwd, profile));
+    const diffs = await diffsOf(ejected, cwd, profile);
     const config = JSON.parse(diffs[0].after ?? '{}');
     expect(config.extends).toEqual([
       'ultracite/biome/core',
       'ultracite/biome/react',
     ]);
     expect(config.linter.rules.style.useBlockStatements).toBe('error');
-    const deps = await run(ejected.getDeps(cwd, profile));
+    const deps = await depsOf(ejected, cwd, profile);
     expect(deps.map((dep) => dep.depName)).not.toContain('@xtarter/config');
   });
 });
@@ -156,7 +160,7 @@ describe('biomeTask existing configs', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const [diff] = await run(biomeTask.dryRun(cwd, profile));
+        const [diff] = await diffsOf(biomeTask, cwd, profile);
         const config = JSON.parse(diff.after);
         expect(config.extends).toEqual(['ultracite/biome/core']);
         expect(config.linter.rules.style.useBlockStatements).toBe('error');
@@ -188,7 +192,7 @@ describe('biomeTask existing configs', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const [diff] = await run(biomeTask.dryRun(cwd, profile));
+        const [diff] = await diffsOf(biomeTask, cwd, profile);
         const config = JSON.parse(diff.after);
         expect(config.extends).toEqual([
           '@xtarter/config/biome/core',
@@ -200,7 +204,7 @@ describe('biomeTask existing configs', () => {
         });
         expect(config.files).toBeUndefined();
         await writeFile(join(cwd, 'biome.json'), diff.after);
-        await expect(run(biomeTask.check(cwd, profile))).resolves.toBe('skip');
+        await expect(statusOf(biomeTask, cwd, profile)).resolves.toBe('skip');
       }
     );
   });
@@ -275,7 +279,7 @@ describe('oxlintTask', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const diffs = await run(oxlintTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(oxlintTask, cwd, profile);
 
         expect(diffs.length).toBeGreaterThan(0);
         // Vite+ reads `lint` from vite.config, not oxlint.config.ts.
@@ -328,7 +332,7 @@ describe('oxfmtTask', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const diffs = await run(oxfmtTask.dryRun(cwd, profile));
+        const diffs = await diffsOf(oxfmtTask, cwd, profile);
 
         expect(diffs.length).toBeGreaterThan(0);
         // Vite+ reads `fmt` from vite.config, not oxfmt.config.ts.

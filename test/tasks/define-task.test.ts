@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { TargetPolicyInput } from '@tasks/factory/define-task.js';
 import { defineTask } from '@tasks/factory/define-task.js';
 import { withProject } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
-import { planTasks } from '@xtarterize/core';
+import { depsOf, diffsOf, run, statusOf } from '@test/helpers/run.js';
 import { getAllTasks } from '@xtarterize/tasks';
 import { describe, expect } from 'vite-plus/test';
 
@@ -37,8 +36,8 @@ describe('defineTask status projection', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('new');
-      const created = await run(task.dryRun(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('new');
+      const created = await diffsOf(task, cwd, profile);
       expect(created).toHaveLength(1);
       expect(created[0]).toEqual({
         after: '# Agents\n',
@@ -47,15 +46,15 @@ describe('defineTask status projection', () => {
       });
 
       await writeFile(cwd, 'AGENTS.md', '# Different\n');
-      expect(await run(task.check(cwd, profile))).toBe('conflict');
-      const changed = await run(task.dryRun(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('conflict');
+      const changed = await diffsOf(task, cwd, profile);
       expect(changed).toHaveLength(1);
       expect(changed[0].before).toBe('# Different\n');
       expect(changed[0].after).toBe('# Agents\n');
 
       await writeFile(cwd, 'AGENTS.md', '# Agents\n');
-      expect(await run(task.check(cwd, profile))).toBe('skip');
-      expect(await run(task.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(task, cwd, profile)).toBe('skip');
+      expect(await diffsOf(task, cwd, profile)).toEqual([]);
     });
   });
 });
@@ -74,15 +73,15 @@ describe('defineTask status projection', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('new');
-      const created = await run(task.dryRun(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('new');
+      const created = await diffsOf(task, cwd, profile);
       expect(created).toHaveLength(1);
       expect(created[0].filepath).toBe('tsconfig.json');
       expect(created[0].before).toBeNull();
 
       await writeFile(cwd, 'tsconfig.json', '{\n  "compilerOptions": {}\n}\n');
-      expect(await run(task.check(cwd, profile))).toBe('patch');
-      const changed = await run(task.dryRun(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('patch');
+      const changed = await diffsOf(task, cwd, profile);
       expect(changed).toHaveLength(1);
       expect(changed[0].after).toContain('"strict": true');
 
@@ -91,8 +90,8 @@ describe('defineTask status projection', () => {
         'tsconfig.json',
         '{\n  "compilerOptions": { "strict": true }\n}\n'
       );
-      expect(await run(task.check(cwd, profile))).toBe('skip');
-      expect(await run(task.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(task, cwd, profile)).toBe('skip');
+      expect(await diffsOf(task, cwd, profile)).toEqual([]);
     });
   });
 });
@@ -110,14 +109,14 @@ describe('defineTask status projection', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('new');
-      const created = await run(task.dryRun(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('new');
+      const created = await diffsOf(task, cwd, profile);
       expect(created).toHaveLength(1);
       expect(created[0].before).toBeNull();
 
       await writeFile(cwd, 'package.json', '{\n  "name": "example"\n}\n');
-      expect(await run(task.check(cwd, profile))).toBe('patch');
-      const changed = await run(task.dryRun(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('patch');
+      const changed = await diffsOf(task, cwd, profile);
       expect(changed).toHaveLength(1);
       expect(changed[0].after).toContain('"test": "vitest run"');
 
@@ -126,8 +125,8 @@ describe('defineTask status projection', () => {
         'package.json',
         '{\n  "scripts": {\n    "test": "vitest run"\n  }\n}\n'
       );
-      expect(await run(task.check(cwd, profile))).toBe('skip');
-      expect(await run(task.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(task, cwd, profile)).toBe('skip');
+      expect(await diffsOf(task, cwd, profile)).toEqual([]);
     });
   });
 });
@@ -147,16 +146,16 @@ describe('defineTask status projection', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('new');
-      expect(await run(task.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(task, cwd, profile)).toBe('new');
+      expect(await diffsOf(task, cwd, profile)).toEqual([]);
 
       await writeFile(
         cwd,
         'vite.config.ts',
         'export default { plugins: [] }\n'
       );
-      expect(await run(task.check(cwd, profile))).toBe('patch');
-      const changed = await run(task.dryRun(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('patch');
+      const changed = await diffsOf(task, cwd, profile);
       expect(changed).toHaveLength(1);
       expect(changed[0].filepath).toBe('vite.config.ts');
 
@@ -165,8 +164,8 @@ describe('defineTask status projection', () => {
         'vite.config.ts',
         "export default { plugins: ['plugin'] }\n"
       );
-      expect(await run(task.check(cwd, profile))).toBe('skip');
-      expect(await run(task.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(task, cwd, profile)).toBe('skip');
+      expect(await diffsOf(task, cwd, profile)).toEqual([]);
     });
   });
 
@@ -182,8 +181,8 @@ describe('defineTask status projection', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('patch');
-      expect(await run(task.dryRun(cwd, profile))).toEqual([]);
+      expect(await statusOf(task, cwd, profile)).toBe('patch');
+      expect(await diffsOf(task, cwd, profile)).toEqual([]);
     });
   });
 });
@@ -211,8 +210,8 @@ describe('defineTask policy hook', () => {
           ],
         });
 
-        expect(await run(task.check(cwd, profile))).toBe('conflict');
-        const diffs = await run(task.dryRun(cwd, profile));
+        expect(await statusOf(task, cwd, profile)).toBe('conflict');
+        const diffs = await diffsOf(task, cwd, profile);
         expect(diffs).toHaveLength(1);
         expect(seen).toHaveLength(2);
         for (const input of seen) {
@@ -241,17 +240,17 @@ describe('defineTask dependencies', () => {
         ],
       });
 
-      const deps = await run(task.getDeps(cwd, profile));
+      const deps = await depsOf(task, cwd, profile);
       expect(deps).toEqual([{ depName: 'acme', dev: true }]);
     });
   });
 
-  test('a resolver gates a dependency on the resolution status', async () => {
+  test('a resolver gates a dependency on the pending diffs', async () => {
     await withProject({}, async ({ cwd, profile }) => {
       const task = defineTask({
         ...metadata,
-        deps: (resolution) =>
-          resolution.status === 'skip'
+        deps: (diffs) =>
+          diffs.length === 0
             ? []
             : [{ depName: 'needed-only-when-changed', dev: true }],
         targets: [
@@ -259,13 +258,13 @@ describe('defineTask dependencies', () => {
         ],
       });
 
-      const needed = await run(task.getDeps(cwd, profile));
+      const needed = await depsOf(task, cwd, profile);
       expect(needed).toEqual([
         { depName: 'needed-only-when-changed', dev: true },
       ]);
 
       await writeFile(cwd, 'acme.json', '{}\n');
-      const satisfied = await run(task.getDeps(cwd, profile));
+      const satisfied = await depsOf(task, cwd, profile);
       expect(satisfied).toEqual([]);
     });
   });
@@ -282,14 +281,10 @@ describe('defineTask dependencies', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('patch');
-      expect(await run(task.dryRun(cwd, profile))).toEqual([]);
-      const deps = await run(task.getDeps(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('patch');
+      expect(await diffsOf(task, cwd, profile)).toEqual([]);
+      const deps = await depsOf(task, cwd, profile);
       expect(deps).toEqual([{ depName: 'acme', dev: true }]);
-
-      const plan = await run(planTasks({ cwd, profile, tasks: [task] }));
-      expect(plan.dependencies).toEqual([{ depName: 'acme', dev: true }]);
-      expect(plan.files).toEqual([]);
     });
   });
 
@@ -312,8 +307,8 @@ describe('defineTask dependencies', () => {
           ],
         });
 
-        expect(await run(task.check(cwd, profile))).toBe('skip');
-        expect(await run(task.dryRun(cwd, profile))).toEqual([]);
+        expect(await statusOf(task, cwd, profile)).toBe('skip');
+        expect(await diffsOf(task, cwd, profile)).toEqual([]);
       }
     );
   });
@@ -330,8 +325,8 @@ describe('defineTask dependencies', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('new');
-      const deps = await run(task.getDeps(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('new');
+      const deps = await depsOf(task, cwd, profile);
       expect(deps).toEqual([{ depName: 'acme', dev: true }]);
     });
   });
@@ -346,8 +341,8 @@ describe('defineTask dependencies', () => {
         ],
       });
 
-      expect(await run(task.check(cwd, profile))).toBe('patch');
-      const deps = await run(task.getDeps(cwd, profile));
+      expect(await statusOf(task, cwd, profile)).toBe('patch');
+      const deps = await depsOf(task, cwd, profile);
       expect(deps).toEqual([{ depName: 'acme-tool', dev: false }]);
     });
   });
@@ -370,7 +365,7 @@ describe('defineTask transform target', () => {
           ],
         });
 
-        const diffs = await run(task.dryRun(cwd, profile));
+        const diffs = await diffsOf(task, cwd, profile);
         expect(diffs).toHaveLength(1);
         expect(diffs[0].filepath).toBe('vite.config.ts');
         expect(diffs[0].before).toContain('[]');
@@ -386,7 +381,7 @@ describe('defineTask transform target', () => {
 });
 
 describe('defineTask action', () => {
-  test('an action has no file diff and no backup entry', async () => {
+  test('an action has no file diff', async () => {
     await withProject(
       {
         'package.json': `${JSON.stringify({ name: 'action-test' }, null, 2)}\n`,
@@ -405,12 +400,8 @@ describe('defineTask action', () => {
           ],
         });
 
-        expect(await run(task.check(cwd, profile))).toBe('new');
-        expect(await run(task.dryRun(cwd, profile))).toEqual([]);
-
-        const plan = await run(planTasks({ cwd, profile, tasks: [task] }));
-        expect(plan.files).toEqual([]);
-        expect(plan.entries[0].diffs).toEqual([]);
+        expect(await statusOf(task, cwd, profile)).toBe('new');
+        expect(await diffsOf(task, cwd, profile)).toEqual([]);
 
         await run(task.apply(cwd, profile));
         expect(runs).toBe(1);

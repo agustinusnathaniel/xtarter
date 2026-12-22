@@ -133,23 +133,6 @@ describe('format validation cli', () => {
       }
     });
   });
-
-  test('list --format bogus alone seals to stdout JSON', async () => {
-    await withProject(PROJECT_FILES, async ({ cwd }) => {
-      try {
-        const output = (await captureJson(async () => {
-          await listCommand.run?.({
-            args: { cwd, format: 'bogus' },
-          } as never);
-        })) as { error: string; ok: boolean };
-        expect(output.ok).toBe(false);
-        expect(output.error).toContain('Invalid --format "bogus"');
-        expect(process.exitCode).toBe(1);
-      } finally {
-        process.exitCode = 0;
-      }
-    });
-  });
 });
 
 describe('init threshold errors follow --format', () => {

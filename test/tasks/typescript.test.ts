@@ -6,7 +6,7 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { run } from '@test/helpers/run.js';
+import { diffsOf, run, statusOf } from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 describe('gitignoreTsbuildinfoTask', () => {
@@ -20,11 +20,10 @@ describe('gitignoreTsbuildinfoTask', () => {
 
   test('dryRun returns correct content', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const diffs = await run(
-      gitignoreTsbuildinfoTask.dryRun(
-        fixtureDir('react-vite-tailwind'),
-        profile
-      )
+    const diffs = await diffsOf(
+      gitignoreTsbuildinfoTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     expect(diffs.length).toBe(1);
     expect(diffs[0].filepath).toBe('.gitignore');
@@ -44,8 +43,10 @@ describe('strictTask', () => {
 
   test('skips when strict is already enabled', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const status = await run(
-      strictTask.check(fixtureDir('react-vite-tailwind'), profile)
+    const status = await statusOf(
+      strictTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     expect(status).toBe('skip');
   });
@@ -62,7 +63,7 @@ describe('strictTask', () => {
         },
       },
       async ({ cwd, profile }) => {
-        const status = await run(strictTask.check(cwd, profile));
+        const status = await statusOf(strictTask, cwd, profile);
         expect(status).toBe('conflict');
       }
     );
@@ -104,16 +105,18 @@ describe('pathsTask', () => {
 
   test('skips when Vite path aliases already exist', async () => {
     const profile = await fixtureProfile('react-vite-tailwind');
-    const status = await run(
-      pathsTask.check(fixtureDir('react-vite-tailwind'), profile)
+    const status = await statusOf(
+      pathsTask,
+      fixtureDir('react-vite-tailwind'),
+      profile
     );
     expect(status).toBe('skip');
   });
 
   test('skips Next path aliases when already configured', async () => {
     const profile = await fixtureProfile('nextjs');
-    const status = await run(pathsTask.check(fixtureDir('nextjs'), profile));
-    const diffs = await run(pathsTask.dryRun(fixtureDir('nextjs'), profile));
+    const status = await statusOf(pathsTask, fixtureDir('nextjs'), profile);
+    const diffs = await diffsOf(pathsTask, fixtureDir('nextjs'), profile);
 
     expect(status).toBe('skip');
     expect(diffs).toHaveLength(0);
@@ -121,8 +124,8 @@ describe('pathsTask', () => {
 
   test('adds src path aliases for non-Next TypeScript projects', async () => {
     const profile = await fixtureProfile('node-only');
-    const status = await run(pathsTask.check(fixtureDir('node-only'), profile));
-    const diffs = await run(pathsTask.dryRun(fixtureDir('node-only'), profile));
+    const status = await statusOf(pathsTask, fixtureDir('node-only'), profile);
+    const diffs = await diffsOf(pathsTask, fixtureDir('node-only'), profile);
 
     expect(status).toBe('patch');
     expect(diffs[0].after).toContain('"baseUrl": "."');

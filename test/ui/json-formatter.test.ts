@@ -14,7 +14,6 @@ describe('json-formatter envelope', () => {
     const parsed = JSON.parse(
       formatCheckResult({
         diagnostics: [{ message: 'boom', name: 'tool', status: 'fail' }],
-        statuses: new Map(),
         tasks: [],
       })
     ) as { errors: Array<string>; ok: boolean };
@@ -25,7 +24,7 @@ describe('json-formatter envelope', () => {
 
   test('check result emits an empty errors array on success', () => {
     const parsed = JSON.parse(
-      formatCheckResult({ diagnostics: [], statuses: new Map(), tasks: [] })
+      formatCheckResult({ diagnostics: [], tasks: [] })
     ) as { errors: Array<string>; ok: boolean };
 
     expect(parsed.ok).toBe(true);
@@ -41,7 +40,6 @@ describe('json-formatter envelope', () => {
           packageManager: 'pnpm',
           typescript: true,
         },
-        statuses: new Map(),
         tasks: [],
       })
     ) as { errors: Array<string>; ok: boolean };
@@ -52,7 +50,7 @@ describe('json-formatter envelope', () => {
 
   test('query result carries ok and errors', () => {
     const parsed = JSON.parse(
-      formatQueryResult({ query: 'lint', results: [] })
+      formatQueryResult({ query: 'lint', results: [], statuses: new Map() })
     ) as { errors: Array<string>; ok: boolean };
 
     expect(parsed.ok).toBe(true);
@@ -60,7 +58,11 @@ describe('json-formatter envelope', () => {
   });
 
   test('query result is a single-line JSON payload', () => {
-    const raw = formatQueryResult({ query: 'lint', results: [] });
+    const raw = formatQueryResult({
+      query: 'lint',
+      results: [],
+      statuses: new Map(),
+    });
     expect(raw).not.toContain('\n');
     const parsed = JSON.parse(raw) as { errors: Array<string>; ok: boolean };
     expect(parsed.ok).toBe(true);

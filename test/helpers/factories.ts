@@ -1,58 +1,61 @@
 import type {
   ProjectProfile,
+  ResolvedTask,
   Task,
+  TaskResolution,
   TaskScope,
   TaskSearchMeta,
-  TaskStatus,
 } from '@xtarterize/core';
 import { Effect } from 'effect';
 
-/** Identity, behavior, and metadata overrides accepted by `makeTask`. */
-export interface MakeTaskOptions {
+/** Identity, resolution, and metadata overrides accepted by `makeTask`. */
+export interface MakeTaskOptions extends Partial<TaskResolution> {
   applicable?: Task['applicable'];
   apply?: Task['apply'];
-  /** Fixed status or a full override for failure-path tests. */
-  check?: (() => Effect.Effect<TaskStatus>) | TaskStatus;
   /** Shorthand for a bare `searchMeta` built from config targets. */
   configTargets?: Array<string>;
-  dryRun?: Task['dryRun'];
-  getDeps?: Task['getDeps'];
   group?: string;
   id?: string;
   label?: string;
+  /** Replaces the fixed `status`, `diffs`, and `deps`, e.g. to fail. */
+  resolve?: Task['resolve'];
   scope?: TaskScope;
   searchMeta?: TaskSearchMeta;
 }
 
-/** Build a `Task` whose hooks default to no-op success. */
+/** Build a `Task` that resolves to `new` with no changes unless told otherwise. */
 export function makeTask(options: MakeTaskOptions = {}): Task {
-  const check = options.check ?? 'new';
-  const task: Task = {
+  const { deps = [], diffs = [], status = 'new' } = options;
+  return {
     applicable: options.applicable ?? (() => true),
     apply: options.apply ?? (() => Effect.void),
-    check: typeof check === 'function' ? check : () => Effect.succeed(check),
-    dryRun: options.dryRun ?? (() => Effect.succeed([])),
     group: options.group ?? 'Test',
     id: options.id ?? 'mock/task',
     label: options.label ?? 'Mock Task',
-    scope: options.scope,
+    resolve: options.resolve ?? (() => Effect.succeed({ deps, diffs, status })),
+    scope: options.scope ?? 'both',
     searchMeta:
       options.searchMeta ??
       (options.configTargets
         ? { configTargets: options.configTargets, keywords: [] }
         : undefined),
   };
-  if (options.getDeps) {
-    task.getDeps = options.getDeps;
-  }
-  return task;
 }
 
-/** Task statuses keyed by id, for annotation tests. */
-export function makeStatuses(
-  entries: Array<[string, TaskStatus]>
-): Map<string, TaskStatus> {
-  return new Map(entries);
+/** A task with the resolution a session holds; `error` makes it a failed one. */
+export function makeResolved(
+  options: Omit<MakeTaskOptions, 'resolve'> & { error?: string } = {}
+): ResolvedTask {
+  const { deps = [], diffs = [], error } = options;
+  const status = options.status ?? (error === undefined ? 'new' : 'conflict');
+  return {
+    deps,
+    diffs,
+    error,
+    resolveMs: 1,
+    status,
+    task: makeTask({ ...options, status }),
+  };
 }
 
 const baseProfile: ProjectProfile = {

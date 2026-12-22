@@ -1,19 +1,17 @@
-import type { DiagnosticCheck, DiagnosticGroup } from '@xtarterize/core';
+import type { DiagnosticGroup } from '@xtarterize/core';
 import { createSpinner, pc, runDiagnostics } from '@xtarterize/core';
 import { Effect } from 'effect';
 
 import { cliCommand } from '@/commands/command.js';
-import { runCliProgram } from '@/runtime.js';
 import { openRuntime } from '@/session.js';
 import { formatDoctorResult } from '@/ui/json-formatter.js';
-import { commonArgs, formatArgs } from '@/utils/args.js';
+import { reportArgs } from '@/utils/args.js';
 import { diagnosticIcon } from '@/utils/display.js';
 import { printTiming } from '@/utils/timing-display.js';
 
 export const doctorCommand = cliCommand({
   args: {
-    ...commonArgs,
-    ...formatArgs,
+    ...reportArgs,
     verbose: {
       description: 'Show additional system information',
       type: 'boolean',
@@ -21,74 +19,47 @@ export const doctorCommand = cliCommand({
   },
   description: 'Run environment and project diagnostics',
   name: 'doctor',
-  program: async (args) => {
-    // Doctor opts out of fail-fast: an invalid project still gets diagnosed
-    // instead of exiting before the checks run.
-    const runtime = await runCliProgram(
-      openRuntime(args, {
-        allowInvalidProject: true,
-      }),
-      { jsonMode: args.json === true || args.format === 'json' }
-    );
-    if (!runtime) {
-      return;
-    }
-    const { cwd, format, quiet } = runtime;
-    const verbose = args.verbose === true;
-    const s = createSpinner(quiet);
-    s.start('Running diagnostics...');
-    const diagStart = performance.now();
-    const diagnostics = await runCliProgram(
-      Effect.ensuring(
-        runDiagnostics(cwd, { verbose }),
+  program: (args) =>
+    Effect.gen(function* () {
+      // Doctor opts out of fail-fast: an invalid project still gets diagnosed
+      // instead of exiting before the checks run.
+      const runtime = yield* openRuntime(args, { allowInvalidProject: true });
+      if (!runtime) {
+        return;
+      }
+      const verbose = args.verbose === true;
+      const s = createSpinner(runtime.quiet);
+      s.start('Running diagnostics...');
+      const start = performance.now();
+      const { groups, summary } = yield* Effect.ensuring(
+        runDiagnostics(runtime.cwd, { verbose }),
         Effect.sync(() => s.stop('Diagnostics complete'))
-      ),
-      { jsonMode: format === 'json' }
-    );
-    if (!diagnostics) {
-      return;
-    }
-    const { groups, summary } = diagnostics;
-    const allDiagnostics = groups.flatMap((group) => group.checks);
-    if (summary.fail > 0) {
-      process.exitCode = 1;
-    }
-    if (
-      formatDoctorOutput({
-        allDiagnostics,
-        flags: { json: format === 'json', quiet, verbose },
-        summary,
-      })
-    ) {
-      return;
-    }
-    const diagMs = performance.now() - diagStart;
-    printDoctorSummary(groups, summary, diagMs);
-  },
+      );
+      if (summary.fail > 0) {
+        process.exitCode = 1;
+      }
+      if (runtime.format === 'json') {
+        const checks = groups.flatMap((group) => group.checks);
+        console.log(formatDoctorResult(checks, summary));
+        return;
+      }
+      if (runtime.quiet && !verbose) {
+        console.log(formatCounts(summary));
+        return;
+      }
+      printDoctorSummary(groups, summary, performance.now() - start);
+    }),
 });
 
-function formatDoctorOutput(options: {
-  allDiagnostics: Array<DiagnosticCheck>;
-  summary: { pass: number; warn: number; fail: number; total: number };
-  flags: { json: boolean; quiet: boolean; verbose: boolean };
-}): boolean {
-  const { allDiagnostics, summary, flags } = options;
-  if (flags.json) {
-    console.log(formatDoctorResult(allDiagnostics, summary));
-    return true;
-  }
-  if (flags.quiet && !flags.verbose) {
-    console.log(
-      `${summary.pass} passed, ${summary.warn} warnings, ${summary.fail} failed`
-    );
-    return true;
-  }
-  return false;
+type DoctorSummary = Parameters<typeof formatDoctorResult>[1];
+
+function formatCounts({ fail, pass, warn }: DoctorSummary): string {
+  return `${pass} passed, ${warn} warnings, ${fail} failed`;
 }
 
 function printDoctorSummary(
   groups: Array<DiagnosticGroup>,
-  summary: { pass: number; warn: number; fail: number; total: number },
+  summary: DoctorSummary,
   diagMs: number
 ) {
   console.log('');
@@ -104,10 +75,6 @@ function printDoctorSummary(
     }
     console.log('');
   }
-  console.log(
-    pc.bold(
-      `${summary.pass} passed, ${summary.warn} warnings, ${summary.fail} failed (${summary.total} checks)`
-    )
-  );
+  console.log(pc.bold(`${formatCounts(summary)} (${summary.total} checks)`));
   printTiming({ detectionMs: diagMs, resolutionMs: 0, resolutionSumMs: 0 });
 }

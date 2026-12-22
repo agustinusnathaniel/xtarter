@@ -16,7 +16,7 @@ import {
 
 const coreMocks = vi.hoisted(() => ({
   logError: vi.fn(),
-  resolveTaskStatuses: vi.fn(),
+  resolveTasks: vi.fn(),
 }));
 
 // runtime.ts and command sources resolve @xtarterize/core through
@@ -27,7 +27,7 @@ vi.mock('/packages/core/dist/index.mjs', async (importOriginal) => {
   return {
     ...actual,
     logError: coreMocks.logError,
-    resolveTaskStatuses: coreMocks.resolveTaskStatuses,
+    resolveTasks: coreMocks.resolveTasks,
   };
 });
 
@@ -130,14 +130,14 @@ describe('query interruption', () => {
   test('interrupting extra status resolution returns instead of crashing', async () => {
     await withTempDir('xtarterize-runtime-', async (cwd) => {
       await setupMinimalProject(cwd);
-      coreMocks.resolveTaskStatuses.mockReturnValue(Effect.never);
+      coreMocks.resolveTasks.mockReturnValue(Effect.never);
       const running = queryCommand.run?.({
         args: { cwd, json: true, query: 'oxlint' },
       } as never);
 
       await vi.waitFor(
         () => {
-          expect(coreMocks.resolveTaskStatuses).toHaveBeenCalledTimes(1);
+          expect(coreMocks.resolveTasks).toHaveBeenCalledTimes(1);
         },
         { timeout: 15_000 }
       );

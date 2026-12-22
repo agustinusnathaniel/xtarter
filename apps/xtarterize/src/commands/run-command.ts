@@ -3,8 +3,9 @@ import type {
   DepsInstaller,
   ProcessRunner,
   ProjectProfile,
+  ResolvedTask,
   Task,
-  TaskError,
+  TaskSelectionInput,
   TaskStatus,
 } from '@xtarterize/core';
 import {
@@ -12,12 +13,13 @@ import {
   logInfo,
   logWarn,
   pc,
+  resolveFailureMessage,
   unsupportedToolsNotice,
 } from '@xtarterize/core';
 import { Effect } from 'effect';
 
 import type { CliError, CliServices } from '@/runtime.js';
-import type { CommandSession, SessionOutcome } from '@/session.js';
+import type { CommandSession } from '@/session.js';
 import { openSession } from '@/session.js';
 import { displayPlan } from '@/ui/plan-display.js';
 import { Prompter } from '@/ui/prompter.js';
@@ -40,70 +42,45 @@ export interface RunCommandArgs {
 
 export interface RunCommandOptions {
   actionableStatuses: Array<TaskStatus>;
-  confirmMessage: string;
   emptyMessage: string;
   orderTasks?: (tasks: Array<Task>, runtime: RuntimeContext) => Array<Task>;
 }
 
-interface ResolveActionableTasksOptions {
-  actionableStatuses: Array<TaskStatus>;
-  /** Check failures: IDs that must never count as actionable conflicts. */
-  checkErrors?: ReadonlyMap<string, string>;
-  /** Persisted selection: when non-empty, restrict runs to these IDs */
-  configOnly?: Array<string>;
-  /** Persisted selection: task IDs always excluded */
-  configSkip?: Array<string>;
-  only?: string;
-  skip?: string;
-}
-
-export interface ActionableResolution {
-  actionable: Array<Task>;
-  /** Tasks that would be actionable by status/selection but failed `check`. */
-  excludedCheckFailed: Array<Task>;
-}
-
+/**
+ * Pick the tasks a run acts on: selected, and in an actionable status. Tasks
+ * that failed to resolve are returned apart, because they never apply.
+ */
 export function resolveActionableTasks(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>,
-  options: ResolveActionableTasksOptions
-): ActionableResolution {
-  const selected = applyTaskSelection(tasks, {
-    cliOnly: options.only,
-    cliSkip: options.skip,
-    configOnly: options.configOnly,
-    configSkip: options.configSkip,
-  });
-
-  const actionable: Array<Task> = [];
-  const excludedCheckFailed: Array<Task> = [];
-  for (const t of selected) {
-    const status = statuses.get(t.id);
-    if (status === undefined || !options.actionableStatuses.includes(status)) {
-      continue;
-    }
-    // A check-threw task carries status 'conflict' with the real failure in
-    // `checkErrors` (see `runSingleTask` upfront check). Never count it as an
-    // applicable conflict; callers surface it via warning + outcome errors.
-    if (options.checkErrors?.has(t.id)) {
-      excludedCheckFailed.push(t);
-      continue;
-    }
-    actionable.push(t);
-  }
-  return { actionable, excludedCheckFailed };
+  tasks: Array<ResolvedTask>,
+  actionableStatuses: Array<TaskStatus>,
+  selection: TaskSelectionInput = {}
+): { actionable: Array<ResolvedTask>; failed: Array<ResolvedTask> } {
+  const selected = new Set(
+    applyTaskSelection(
+      tasks.map((entry) => entry.task),
+      selection
+    )
+  );
+  const candidates = tasks.filter(
+    (entry) =>
+      selected.has(entry.task) && actionableStatuses.includes(entry.status)
+  );
+  return {
+    actionable: candidates.filter((entry) => entry.error === undefined),
+    failed: candidates.filter((entry) => entry.error !== undefined),
+  };
 }
 
 function warnUnknownSelection(
   selection: { skip: Array<string>; only: Array<string> },
-  tasks: Array<Task>,
+  tasks: Array<ResolvedTask>,
   quiet: boolean
 ): void {
   if (quiet || selection.skip.length + selection.only.length === 0) {
     return;
   }
   const unknown = [...selection.skip, ...selection.only].filter(
-    (id) => !tasks.some((t) => t.id === id)
+    (id) => !tasks.some((entry) => entry.task.id === id)
   );
   if (unknown.length > 0) {
     logWarn(
@@ -124,56 +101,62 @@ function applyTasks(
   session: CommandSession,
   tasks: Array<Task>,
   args: RunCommandArgs
-): Effect.Effect<void, TaskError | BackupError, DepsInstaller | ProcessRunner> {
-  return Effect.gen(function* () {
-    // Mirror the interactive `add` flow: session-wide check failures stay in
-    // the machine-readable outcome even though the tasks are not applied.
-    const outcome = yield* session.apply(tasks, {
-      includeCheckErrors: true,
+): Effect.Effect<void, BackupError, DepsInstaller | ProcessRunner> {
+  return Effect.map(
+    session.apply(tasks, {
+      includeAllFailures: true,
       includeConflicts: args.includeConflicts,
       recordTiming: args.timing,
-    });
-    session.reportOutcome(outcome);
-  });
-}
-
-/**
- * Merge session-wide check failures into a dry-run outcome so excluded
- * check-threw tasks stay visible (and keep `ok: false`) after being removed
- * from the actionable set. `consola` warnings stay on stderr, so JSON stdout
- * keeps parsing.
- */
-function withSessionCheckErrors(
-  outcome: SessionOutcome,
-  session: CommandSession
-): SessionOutcome {
-  const extra = session.checkErrorMessages.filter(
-    (message) => !outcome.errors.includes(message)
+    }),
+    (outcome) => session.reportOutcome(outcome)
   );
-  if (extra.length === 0) {
-    return outcome;
-  }
-  return {
-    ...outcome,
-    dryRunFailures: (outcome.dryRunFailures ?? 0) + extra.length,
-    errors: [...outcome.errors, ...extra],
-    ok: false,
-  };
 }
 
-function refineAndApply(
+/** Preview tasks. Failures anywhere in the project keep the outcome failed. */
+function reportDryRun(
   session: CommandSession,
-  tasks: Array<Task>,
+  tasks: Array<ResolvedTask>
+): void {
+  session.reportOutcome(session.dryRun([...tasks, ...session.failedTasks]));
+}
+
+function promptAndApply(
+  session: CommandSession,
+  tasks: Array<ResolvedTask>,
   args: RunCommandArgs
 ): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
-    const refined = yield* refineTaskChoices(
-      tasks,
-      session.runtime.cwd,
-      session.profile
-    );
+    const prompter = yield* Prompter;
+    const action = yield* prompter.select({
+      message: 'How would you like to proceed?',
+      options: [
+        { label: 'Apply all', value: 'apply-all' },
+        { label: 'Select tasks', value: 'select' },
+        { label: 'Dry run', value: 'dry-run' },
+        { label: 'Quit', value: 'quit' },
+      ],
+    });
+    if (action === 'dry-run') {
+      reportDryRun(session, tasks);
+      return;
+    }
+    let chosen: Array<string> | null = null;
+    if (action === 'apply-all') {
+      chosen = tasks.map((entry) => entry.task.id);
+    } else if (action === 'select') {
+      chosen = yield* selectTasks(tasks);
+    }
+    let refined: Array<Task> | null = null;
+    if (chosen !== null) {
+      const ids = new Set(chosen);
+      refined = yield* refineTaskChoices(
+        tasks.map((entry) => entry.task).filter((task) => ids.has(task.id)),
+        session.runtime.cwd,
+        session.profile
+      );
+    }
     if (refined === null) {
-      session.reportOutcome(session.cancelled());
+      session.reportIdle('cancelled', 'Cancelled');
       return;
     }
     if (refined.length === 0) {
@@ -184,128 +167,64 @@ function refineAndApply(
   });
 }
 
-function promptAndApply(
-  session: CommandSession,
-  tasks: Array<Task>,
-  { args, confirmMessage }: { args: RunCommandArgs; confirmMessage: string }
-): Effect.Effect<void, CliError, CliServices> {
-  return Effect.gen(function* () {
-    const prompter = yield* Prompter;
-    const action = yield* prompter.select({
-      message: confirmMessage,
-      options: [
-        { label: 'Apply all', value: 'apply-all' },
-        { label: 'Select tasks', value: 'select' },
-        { label: 'Dry run', value: 'dry-run' },
-        { label: 'Quit', value: 'quit' },
-      ],
-    });
-    if (action === null || action === 'quit') {
-      session.reportOutcome(session.cancelled());
-      return;
-    }
-    if (action === 'dry-run') {
-      const outcome = yield* session.dryRun(tasks);
-      session.reportOutcome(withSessionCheckErrors(outcome, session));
-      return;
-    }
-    if (action !== 'select') {
-      yield* refineAndApply(session, tasks, args);
-      return;
-    }
-    const selected = yield* selectTasks(
-      tasks,
-      session.statuses,
-      session.checkErrors
-    );
-    if (selected === null) {
-      session.reportOutcome(session.cancelled());
-      return;
-    }
-    if (selected.length === 0) {
-      logInfo('No tasks selected');
-      return;
-    }
-    const selectedIds = new Set(selected);
-    yield* refineAndApply(
-      session,
-      tasks.filter((task) => selectedIds.has(task.id)),
-      args
-    );
-  });
-}
-
 function runSession(
   session: CommandSession,
   args: RunCommandArgs,
   options: RunCommandOptions
 ): Effect.Effect<void, CliError, CliServices> {
   return Effect.gen(function* () {
-    const { profile, runtime, selection, statuses, tasks } = session;
+    const { profile, runtime, selection, tasks } = session;
     if (!runtime.quiet) {
       console.log('');
-      console.log(`${pc.bold(`Framework: ${profile.framework ?? 'none'}`)}`);
-      console.log(`${pc.bold(`Bundler: ${profile.bundler ?? 'none'}`)}`);
-      console.log(`${pc.bold(`Package Manager: ${profile.packageManager}`)}`);
+      console.log(pc.bold(`Framework: ${profile.framework ?? 'none'}`));
+      console.log(pc.bold(`Bundler: ${profile.bundler ?? 'none'}`));
+      console.log(pc.bold(`Package Manager: ${profile.packageManager}`));
       console.log('');
       warnUnsupportedTools(profile);
     }
     warnUnknownSelection(selection, tasks, runtime.quiet);
-    const { actionable: actionableTasks, excludedCheckFailed } =
-      resolveActionableTasks(tasks, statuses, {
-        actionableStatuses: options.actionableStatuses,
-        checkErrors: session.checkErrors,
+    const { actionable, failed } = resolveActionableTasks(
+      tasks,
+      options.actionableStatuses,
+      {
+        cliOnly: args.only,
+        cliSkip: args.skip,
         configOnly: selection.only,
         configSkip: selection.skip,
-        only: args.only,
-        skip: args.skip,
-      });
-    if (actionableTasks.length === 0) {
-      // `resolveActionableTasks` no longer sweeps check-threw tasks into the
-      // actionable set. When every candidate failed `check`, report the
-      // failure instead of an empty "no updates" outcome.
-      if (excludedCheckFailed.length > 0) {
-        const ids = excludedCheckFailed.map((task) => task.id);
-        if (!runtime.quiet) {
-          logWarn(`Tasks with failed checks skipped: ${ids.join(', ')}`);
-        }
-        session.reportOutcome(
-          session.blocked(
-            `Tasks with failed checks cannot be applied: ${ids.join(', ')}`,
-            {
-              errors: excludedCheckFailed.map(
-                (task) =>
-                  `Failed to check ${task.id}: ${session.checkErrors.get(task.id)}`
-              ),
-            }
-          )
-        );
-        return;
       }
-      session.reportOutcome(session.empty(options.emptyMessage));
+    );
+    const failedIds = failed.map((entry) => entry.task.id).join(', ');
+    if (failed.length > 0 && !runtime.quiet) {
+      logWarn(`Tasks with failed checks skipped: ${failedIds}`);
+    }
+    if (failed.length > 0 && actionable.length === 0) {
+      session.reportIdle(
+        'blocked',
+        `Tasks with failed checks cannot be applied: ${failedIds}`,
+        { errors: failed.map(resolveFailureMessage) }
+      );
       return;
     }
-    if (excludedCheckFailed.length > 0 && !runtime.quiet) {
-      logWarn(
-        `Tasks with failed checks skipped: ${excludedCheckFailed.map((task) => task.id).join(', ')}`
-      );
+    if (actionable.length === 0) {
+      session.reportIdle('empty', options.emptyMessage);
+      return;
     }
     if (!runtime.quiet) {
-      displayPlan(actionableTasks, statuses);
+      displayPlan(actionable);
     }
     if (args.dryRun) {
-      const outcome = yield* session.dryRun(actionableTasks);
-      session.reportOutcome(withSessionCheckErrors(outcome, session));
+      reportDryRun(session, actionable);
       return;
     }
     if (args.yes || runtime.quiet) {
-      yield* applyTasks(session, actionableTasks, args);
+      yield* applyTasks(
+        session,
+        actionable.map((entry) => entry.task),
+        args
+      );
       return;
     }
-    yield* promptAndApply(session, actionableTasks, {
-      args,
-      confirmMessage: options.confirmMessage,
-    });
+    yield* promptAndApply(session, actionable, args);
   });
 }
 

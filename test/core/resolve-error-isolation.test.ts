@@ -1,50 +1,47 @@
 import { makeProfile, makeTask } from '@test/helpers/factories.js';
 import { run } from '@test/helpers/run.js';
-import type { TaskStatus } from '@xtarterize/core';
-import { resolveProjectTasks, resolveTaskStatuses } from '@xtarterize/core';
+import { resolveProjectTasks, resolveTasks } from '@xtarterize/core';
 import { Effect } from 'effect';
 import { describe, expect } from 'vite-plus/test';
 
-const checkedTask = (
-  id: string,
-  check: () => Effect.Effect<TaskStatus>
-): ReturnType<typeof makeTask> =>
-  makeTask({ check, group: 'test', id, label: id });
-
-const profile = makeProfile({
-  bundler: 'none',
-  packageManager: 'npm',
-  typescript: true,
+const boom = makeTask({
+  id: 'boom-task',
+  resolve: () => Effect.die(new Error('simulated failure')),
 });
 
-describe('resolveTaskStatuses error isolation', () => {
-  test('resolves all statuses when one check throws', async () => {
+describe('resolution error isolation', () => {
+  test('a failed task becomes an inert conflict and the others resolve', async () => {
     const tasks = [
-      checkedTask('ok-task', () => Effect.succeed('skip')),
-      checkedTask('boom-task', () =>
-        Effect.die(new Error('simulated check failure'))
-      ),
-      checkedTask('ok-task-2', () => Effect.succeed('patch')),
+      makeTask({ id: 'ok-task', status: 'skip' }),
+      boom,
+      makeTask({ id: 'ok-task-2', status: 'patch' }),
     ];
 
-    const statuses = await run(resolveTaskStatuses(tasks, '/tmp', profile));
-    expect(statuses.get('ok-task')).toBe('skip');
-    expect(statuses.get('ok-task-2')).toBe('patch');
-    // A task whose check throws degrades to conflict (needs attention)
-    // instead of crashing the whole resolution.
-    expect(statuses.get('boom-task')).toBe('conflict');
+    const resolved = await run(resolveTasks(tasks, '/tmp', makeProfile()));
+
+    expect(resolved.map((entry) => entry.status)).toEqual([
+      'skip',
+      'conflict',
+      'patch',
+    ]);
+    expect(resolved[1]).toMatchObject({
+      deps: [],
+      diffs: [],
+      error: 'simulated failure',
+    });
+    expect(resolved[0].error).toBeUndefined();
   });
 
-  test('resolveProjectTasks does not crash on a throwing check', async () => {
-    const tasks = [
-      checkedTask('boom-task', () =>
-        Effect.die(new Error('simulated check failure'))
-      ),
-      checkedTask('ok-task', () => Effect.succeed('skip')),
-    ];
-
-    const result = await run(resolveProjectTasks('/tmp', tasks));
-    expect(result.tasks.length).toBe(2);
-    expect(result.statuses.get('ok-task')).toBe('skip');
+  test('resolveProjectTasks does not crash on a failed task', async () => {
+    const result = await run(
+      resolveProjectTasks('/tmp', [
+        boom,
+        makeTask({ id: 'ok-task', status: 'skip' }),
+      ])
+    );
+    expect(result.tasks.map((entry) => entry.status)).toEqual([
+      'conflict',
+      'skip',
+    ]);
   });
 });

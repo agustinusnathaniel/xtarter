@@ -116,7 +116,7 @@ export const gitHooksTask = defineTask({
     '.husky/pre-commit',
     '.husky/pre-push',
   ],
-  deps: (_resolution, { profile }) =>
+  deps: (_diffs, { profile }) =>
     profile.vitePlus ? [] : [{ depName: 'husky', dev: true }],
   group: 'Release',
   id: 'release/git-hooks',

@@ -12,18 +12,20 @@ xtarterize applies conformance configuration through discrete, independently app
 Every task declares:
 
 - `id`, `label`, and `group` for selection and reporting
-- `scope`: where the task runs in a monorepo (`root`, `package`, or both; the default is both)
+- `scope`: where the task runs in a monorepo (`root`, `package`, or `both`)
 - `applicable(profile)`: whether the task matches the detected project
-- `check`: the current status, one of `new`, `patch`, `skip`, or `conflict`
-- `dryRun`: the file diffs the task would write
+- `resolve`: what the task would do to the project now, as one result:
+  - `status`: `new`, `patch`, `skip`, or `conflict`
+  - `diffs`: the file changes the task would write
+  - `deps`: the packages it needs, which the engine installs in one batch before any task runs
 - `apply`: the write itself
-- An optional dependency declaration, which the apply plan collects and installs in one batch before any task runs
+- `choices` (optional): options the user can narrow before an interactive apply
 
 Task methods return Effects. A spec may be synchronous, return a Promise, or return an Effect; the task factory normalizes all three before the engine calls them. The only service required today runs external processes.
 
 ## Task specs
 
-Most tasks come from a declarative spec rather than a hand-written implementation. A spec declares metadata, applicability, targets, actions, and dependencies. It resolves once per call, and status, diffs, apply, and dependency collection all project from that resolution, so a task's status cannot disagree with its diffs.
+Most tasks come from a declarative spec rather than a hand-written implementation. A spec declares metadata, applicability, targets, actions, and dependencies. The factory turns it into `resolve` and `apply`. Status, diffs, and dependencies come from one read of the project, so they cannot disagree.
 
 ### Targets
 
@@ -42,7 +44,7 @@ An action reports a status and runs a side effect without producing a file diff,
 
 ### Dependencies
 
-Dependencies are part of the resolution. A task can declare a fixed list or compute one from the resolved status and diffs, so it only requests a package when the run needs it. The apply plan installs everything in one batch before any task runs.
+Dependencies are part of the resolution. A task can declare a fixed list or compute one from its pending diffs, so it only requests a package when the run needs it. The apply plan installs everything in one batch before any task runs.
 
 ### package.json ownership
 

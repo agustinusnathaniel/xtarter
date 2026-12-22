@@ -5,18 +5,16 @@ import { createCliTable } from '@/ui/table-chars.js';
 
 export type DisplayFormat = 'terminal' | 'json';
 
-// biome-ignore lint/complexity/useMaxParams: dry-run errors ride the existing positional display signature so terminal call sites stay untouched
 export function displayDiffs(
   diffs: Array<FileDiff>,
   format: DisplayFormat = 'terminal',
-  failures = 0,
   errors: Array<string> = []
 ): void {
   // JSON mode always emits a machine-readable payload - including the
   // empty-diffs case - so consumers can always parse stdout. Terminal
   // mode has nothing to render when diffs are empty.
   if (format === 'json') {
-    console.log(JSON.stringify(buildJsonOutput(diffs, failures, errors)));
+    console.log(JSON.stringify(buildJsonOutput(diffs, errors)));
     return;
   }
 
@@ -92,13 +90,12 @@ function renderHunkDiff(hunks: Array<DiffHunk>): void {
 
 function buildJsonOutput(
   diffs: Array<FileDiff>,
-  failures = 0,
-  errors: Array<string> = []
+  errors: Array<string>
 ): JsonOutput {
   const totalStats = computeTotalStats(diffs);
 
   return {
-    errors: [...errors],
+    errors,
     files: diffs.map((diff) => ({
       action: diff.before === null ? 'create' : 'modify',
       after: diff.after,
@@ -108,11 +105,11 @@ function buildJsonOutput(
       semantic: diff.semantic,
       stats: diff.stats,
     })),
-    ok: diffs.length === 0 && failures === 0 && errors.length === 0,
+    ok: diffs.length === 0 && errors.length === 0,
     summary: {
       total: diffs.length,
-      ...(failures > 0 ? { failures } : {}),
-      stats: totalStats ?? undefined,
+      failures: errors.length || undefined,
+      stats: totalStats,
     },
   };
 }

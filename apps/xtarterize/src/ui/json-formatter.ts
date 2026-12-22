@@ -2,53 +2,37 @@ import type {
   DiagnosticCheck,
   InquiryResult,
   ProjectProfile,
+  ResolvedTask,
   ResolveTiming,
-  Task,
   TaskStatus,
 } from '@xtarterize/core';
+import { resolveFailureMessage } from '@xtarterize/core';
 
 import type { SessionOutcome } from '@/session.js';
 import { formatTimingJson } from '@/utils/timing-display.js';
 
-export interface TaskJson {
-  checkError?: string;
-  group: string;
-  id: string;
-  label: string;
-  status: TaskStatus;
-}
-
-export function formatTaskList(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>,
-  checkErrors?: ReadonlyMap<string, string>
-): Array<TaskJson> {
-  return tasks.map((task) => {
-    const checkError = checkErrors?.get(task.id);
-    return {
-      ...(checkError === undefined ? {} : { checkError }),
-      group: task.group,
-      id: task.id,
-      label: task.label,
-      status: statuses.get(task.id) ?? 'new',
-    };
-  });
+function formatTaskList(tasks: Array<ResolvedTask>) {
+  return tasks.map(({ error, status, task }) => ({
+    checkError: error,
+    group: task.group,
+    id: task.id,
+    label: task.label,
+    status,
+  }));
 }
 
 interface CheckResultOptions {
-  checkErrors?: ReadonlyMap<string, string>;
   diagnostics: Array<DiagnosticCheck>;
-  statuses: Map<string, TaskStatus>;
-  tasks: Array<Task>;
+  tasks: Array<ResolvedTask>;
   timing?: ResolveTiming;
 }
 
-export function countCheckSummary(
-  tasks: Array<Task>,
-  statuses: Map<string, TaskStatus>
-): { conformant: number; total: number } {
+export function countCheckSummary(tasks: Array<ResolvedTask>): {
+  conformant: number;
+  total: number;
+} {
   return {
-    conformant: tasks.filter((t) => statuses.get(t.id) === 'skip').length,
+    conformant: tasks.filter((entry) => entry.status === 'skip').length,
     total: tasks.length,
   };
 }
@@ -62,14 +46,12 @@ export function computeCheckOk(
 }
 
 export function formatCheckResult(options: CheckResultOptions): string {
-  const { checkErrors, tasks, statuses, diagnostics, timing } = options;
-  const summary = countCheckSummary(tasks, statuses);
+  const { tasks, diagnostics, timing } = options;
+  const summary = countCheckSummary(tasks);
   const errors = [
-    ...(checkErrors
-      ? [...checkErrors].map(
-          ([taskId, detail]) => `Failed to check ${taskId}: ${detail}`
-        )
-      : []),
+    ...tasks
+      .filter((entry) => entry.error !== undefined)
+      .map(resolveFailureMessage),
     ...diagnostics
       .filter((diagnostic) => diagnostic.status === 'fail')
       .map((diagnostic) => diagnostic.message),
@@ -79,21 +61,19 @@ export function formatCheckResult(options: CheckResultOptions): string {
     errors,
     ok: computeCheckOk(summary, diagnostics),
     summary,
-    tasks: formatTaskList(tasks, statuses, checkErrors),
-    ...(timing ? { timing } : {}),
+    tasks: formatTaskList(tasks),
+    timing,
   });
 }
 
 interface ListResultOptions {
-  checkErrors?: ReadonlyMap<string, string>;
   profile: ProjectProfile;
-  statuses: Map<string, TaskStatus>;
-  tasks: Array<Task>;
+  tasks: Array<ResolvedTask>;
   timing?: ResolveTiming;
 }
 
 export function formatListResult(options: ListResultOptions): string {
-  const { checkErrors, profile, tasks, statuses, timing } = options;
+  const { profile, tasks, timing } = options;
   return JSON.stringify({
     errors: [],
     ok: true,
@@ -103,35 +83,34 @@ export function formatListResult(options: ListResultOptions): string {
       packageManager: profile.packageManager,
       typescript: profile.typescript,
     },
-    tasks: formatTaskList(tasks, statuses, checkErrors),
-    ...(timing ? { timing } : {}),
+    tasks: formatTaskList(tasks),
+    timing,
   });
 }
 
 interface QueryResultOptions {
   query: string;
   results: Array<InquiryResult>;
-  statuses?: Map<string, TaskStatus>;
+  statuses: Map<string, TaskStatus>;
 }
 
 export function formatQueryResult(options: QueryResultOptions): string {
-  const { results, query, statuses } = options;
-  const data: Record<string, unknown> = {
+  const { query, results, statuses } = options;
+  return JSON.stringify({
     count: results.length,
     errors: [],
     ok: true,
     query,
-    results: results.map((r) => ({
-      group: r.task.group,
-      label: r.task.label,
-      relevance: r.relevance,
-      signals: r.signals,
-      status: statuses?.get(r.taskId) ?? 'new',
-      taskId: r.taskId,
+    results: results.map((result) => ({
+      group: result.task.group,
+      label: result.task.label,
+      relevance: result.relevance,
+      signals: result.signals,
+      status: statuses.get(result.taskId),
+      taskId: result.taskId,
     })),
     type: 'query',
-  };
-  return JSON.stringify(data);
+  });
 }
 
 export function formatDoctorResult(
@@ -149,26 +128,17 @@ export function formatDoctorResult(
 }
 
 export function formatRunResult(outcome: SessionOutcome): string {
-  const result: Record<string, unknown> = {
+  return JSON.stringify({
     applied: outcome.applied,
     errors: outcome.errors,
     ok: outcome.ok,
     skipped: outcome.skipped,
-  };
-  if (outcome.message !== undefined) {
-    result.message = outcome.message;
-  }
-  if (outcome.hint !== undefined) {
-    result.hint = outcome.hint;
-  }
-  if (outcome.taskId !== undefined) {
-    result.taskId = outcome.taskId;
-  }
-  if (outcome.taskStatus !== undefined) {
-    result.status = outcome.taskStatus;
-  }
-  if (outcome.recordTiming) {
-    result.timing = formatTimingJson(outcome.timing, outcome.applyTiming);
-  }
-  return JSON.stringify(result);
+    message: outcome.message,
+    hint: outcome.hint,
+    taskId: outcome.taskId,
+    status: outcome.taskStatus,
+    timing: outcome.recordTiming
+      ? formatTimingJson(outcome.timing, outcome.applyTiming)
+      : undefined,
+  });
 }
