@@ -85,6 +85,34 @@ const previewCommand = defineCommand({
   },
 });
 
+/**
+ * Prompts would print on stdout, which carries the `--json` result, so stop
+ * and name what is missing. Git is not listed because `--git` has a default.
+ */
+function requireJsonAnswers(
+  args: Record<string, unknown>,
+  useDefaults: boolean
+): void {
+  const missing: Array<string> = [];
+  if (!args.name) {
+    missing.push('project name');
+  }
+  if (!(useDefaults || args.template)) {
+    missing.push('--template');
+  }
+  if (!(useDefaults || args.pm)) {
+    missing.push('--pm');
+  }
+  if (!useDefaults && args.clean === undefined) {
+    missing.push('--clean or --no-clean');
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `--json cannot ask questions. Missing: ${missing.join(', ')}. Use --yes for the defaults (the project name has none).`
+    );
+  }
+}
+
 async function promptProjectDetails(
   args: Record<string, unknown>,
   useDefaults: boolean
@@ -112,7 +140,9 @@ async function promptProjectDetails(
     (args.clean as boolean | undefined) ??
     (useDefaults ? false : await promptCleanCI());
   const shouldInitGit =
-    args.git === false ? false : useDefaults || (await promptGitInit());
+    args.git === false
+      ? false
+      : useDefaults || args.json === true || (await promptGitInit());
   // Validate the target last, so invalid input is reported before the
   // `--force` overwrite warning.
   await prepareProjectDir(
@@ -265,6 +295,9 @@ const mainCommand = defineCommand({
     try {
       if (!quiet) {
         intro(`${APP_NAME} - Let's create your project!`);
+      }
+      if (json) {
+        requireJsonAnswers(args, useDefaults);
       }
       const details = await promptProjectDetails(args, useDefaults);
       reportScaffoldSettings(details, quiet);
