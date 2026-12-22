@@ -1,4 +1,4 @@
-import fs from 'node:fs/promises';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { DiagnosticCheck } from '@xtarterize/core';
 import {
@@ -65,10 +65,7 @@ export const checkCommand = cliCommand({
       if (args.badge) {
         const { badge } = args;
         const svg = generateBadgeSvg(summary);
-        const written = yield* Effect.promise(() =>
-          writeBadge(badge, svg, runtime.format === 'json')
-        );
-        if (!written) {
+        if (!writeBadge(badge, svg, runtime.format === 'json')) {
           return;
         }
       }
@@ -81,12 +78,20 @@ export const checkCommand = cliCommand({
     }),
 });
 
-/** Write the badge to a file, or a standard stream for `-`. */
-async function writeBadge(
-  badge: string,
-  svg: string,
-  jsonMode: boolean
-): Promise<boolean> {
+/** An unreadable path counts as a file, so the write reports the error. */
+function isDirectory(target: string): boolean {
+  try {
+    return fs.statSync(target).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Write the badge to a file, or a standard stream for `-`. Synchronous, so an
+ * interrupt cannot land between the badge and the summary.
+ */
+function writeBadge(badge: string, svg: string, jsonMode: boolean): boolean {
   if (badge === '-') {
     if (jsonMode) {
       process.stderr.write(`${svg}\n`);
@@ -95,12 +100,11 @@ async function writeBadge(
     }
     return true;
   }
-  const stat = await fs.stat(badge).catch(() => null);
-  const badgePath = stat?.isDirectory()
+  const badgePath = isDirectory(badge)
     ? path.join(badge, 'conformance.svg')
     : badge;
   try {
-    await fs.writeFile(badgePath, svg, 'utf-8');
+    fs.writeFileSync(badgePath, svg, 'utf-8');
   } catch (error) {
     const message = describeCause(error);
     reportCommandFailure(jsonMode, { badgePath, error: message }, () => {

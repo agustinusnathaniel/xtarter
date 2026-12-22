@@ -22,7 +22,6 @@ import {
 import { collectDependencyVersions, readPackageJson } from '@/utils/pkg.js';
 
 export type { Framework, PackageManager, ProjectProfile };
-export { detectPackageManager };
 
 export function detectFramework(deps: Record<string, string>): Framework {
   const hasReactNative = !!(deps['react-native'] || deps.expo);

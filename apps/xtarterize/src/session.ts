@@ -212,16 +212,17 @@ export class CommandSession {
     message: string,
     details: SessionIdleDetails = {}
   ): void {
+    const { errors = kind === 'blocked' ? [message] : [] } = details;
     this.reportOutcome({
+      ...details,
       applied: 0,
       diffs: [],
-      errors: kind === 'blocked' ? [message] : [],
+      errors,
       kind,
       message,
       ok: kind !== 'blocked',
       skipped: 0,
       timing: this.timing,
-      ...details,
     });
   }
 }

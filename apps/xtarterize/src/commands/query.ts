@@ -1,5 +1,5 @@
 import type { Task, TaskStatus } from '@xtarterize/core';
-import { detectPackageManager, scoreTasks, tokenize } from '@xtarterize/core';
+import { scoreTasks, tokenize } from '@xtarterize/core';
 import { Effect } from 'effect';
 
 import { cliCommand } from '@/commands/command.js';
@@ -116,9 +116,7 @@ export const queryCommand = cliCommand({
         );
         return;
       }
-      const packageManager = yield* Effect.promise(() =>
-        detectPackageManager(session.runtime.cwd)
-      );
+      const { packageManager } = session.profile;
       displayQueryResults({ packageManager, query, results, statuses });
     }),
 });

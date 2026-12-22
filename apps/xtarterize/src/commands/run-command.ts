@@ -146,15 +146,15 @@ function promptAndApply(
     } else if (action === 'select') {
       chosen = yield* selectTasks(tasks);
     }
-    const refined =
-      chosen &&
-      (yield* refineTaskChoices(
-        tasks
-          .map((entry) => entry.task)
-          .filter((task) => chosen.includes(task.id)),
+    let refined: Array<Task> | null = null;
+    if (chosen !== null) {
+      const ids = new Set(chosen);
+      refined = yield* refineTaskChoices(
+        tasks.map((entry) => entry.task).filter((task) => ids.has(task.id)),
         session.runtime.cwd,
         session.profile
-      ));
+      );
+    }
     if (refined === null) {
       session.reportIdle('cancelled', 'Cancelled');
       return;

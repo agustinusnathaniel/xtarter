@@ -38,7 +38,7 @@ export type {
   ProjectProfile,
 } from '@/detect.js';
 // Detection functions - only re-export what users need
-export { detectPackageManager, detectProject } from '@/detect.js';
+export { detectProject } from '@/detect.js';
 export type {
   DiagnosticCheck,
   DiagnosticGroup,

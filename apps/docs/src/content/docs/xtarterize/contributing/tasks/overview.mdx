@@ -12,7 +12,7 @@ xtarterize applies conformance configuration through discrete, independently app
 Every task declares:
 
 - `id`, `label`, and `group` for selection and reporting
-- `scope`: where the task runs in a monorepo (`root`, `package`, or both; the default is both)
+- `scope`: where the task runs in a monorepo (`root`, `package`, or `both`)
 - `applicable(profile)`: whether the task matches the detected project
 - `resolve`: what the task would do to the project now, as one result:
   - `status`: `new`, `patch`, `skip`, or `conflict`
