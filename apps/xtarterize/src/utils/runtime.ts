@@ -1,5 +1,3 @@
-import { isCI } from '@xtarterize/core';
-
 import type { DisplayFormat } from '@/ui/output.js';
 
 export interface RuntimeArgs {
@@ -37,6 +35,11 @@ export function validateFormat(format: string | undefined): string | null {
   return format === undefined || format === 'terminal' || format === 'json'
     ? null
     : `Invalid --format "${format}": expected "terminal" or "json"`;
+}
+
+/** Clack's own check misses `CI=1`, which some CI systems and scripts set. */
+function isCI(): boolean {
+  return process.env.CI === 'true' || process.env.CI === '1';
 }
 
 /**

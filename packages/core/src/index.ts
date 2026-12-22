@@ -109,5 +109,5 @@ export {
   hasDependency,
   readPackageJson,
 } from '@/utils/pkg.js';
-export { abortIfCancelled, createSpinner, isCI } from '@/utils/prompts.js';
+export { abortIfCancelled, createSpinner } from '@/utils/prompts.js';
 export { actionTag, statusTag } from '@/utils/tags.js';
