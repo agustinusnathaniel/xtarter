@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import {
   assertPathWithin,
   createSpinner,
+  describeCause,
   listBackups,
   logError,
   logInfo,
@@ -14,38 +15,25 @@ import { Effect } from 'effect';
 import { cliCommand } from '@/commands/command.js';
 import type { CliError, CliServices } from '@/runtime.js';
 import { openRuntime } from '@/session.js';
+import { undoPayload } from '@/ui/json-payloads.js';
+import { reportCancelled, reportFailure, reportResult } from '@/ui/output.js';
 import type { PromptError } from '@/ui/prompter.js';
 import { Prompter } from '@/ui/prompter.js';
-import { reportCommandFailure } from '@/ui/reporter.js';
 import { reportArgs } from '@/utils/args.js';
 import type { RuntimeArgs } from '@/utils/runtime.js';
 
-async function loadAndValidateManifest(
-  cwd: string,
-  jsonMode: boolean,
-  quiet: boolean
-) {
+async function loadManifest(cwd: string, quiet: boolean) {
   const s = createSpinner(quiet);
   s.start('Reading last run manifest...');
   const manifest = await readRunManifest(cwd);
   s.stop('Manifest loaded');
-  if (manifest && manifest.files.length > 0) {
-    return manifest;
-  }
-  reportCommandFailure(jsonMode, { error: 'No previous run found' }, () => {
-    logError('No previous run found. Nothing to undo.');
-    logInfo('Run `xtarterize init` or `xtarterize add` first.');
-  });
-  return null;
+  return manifest;
 }
 
-function displayManifestPreview(
-  manifest: { timestamp: string; files: Array<string> },
-  jsonMode: boolean
-) {
-  if (jsonMode) {
-    return;
-  }
+function printManifest(manifest: {
+  files: Array<string>;
+  timestamp: string;
+}): void {
   console.log('');
   console.log(`Last run: ${manifest.timestamp}`);
   console.log(`Files modified: ${manifest.files.length}`);
@@ -92,49 +80,26 @@ async function restoreManifestFiles(
       await restoreBackup(cwd, backups[0]);
       restored++;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      errors.push(`${filepath}: ${message}`);
+      errors.push(`${filepath}: ${describeCause(error)}`);
     }
   }
   s.stop('Files restored');
   return { errors, removedCount, restored };
 }
 
-function reportUndoResult(options: {
-  manifest: { timestamp: string; files: Array<string> };
-  restored: number;
-  removedCount: number;
-  errors: Array<string>;
-  jsonMode: boolean;
-}) {
-  const { manifest, restored, removedCount, errors, jsonMode } = options;
-  if (jsonMode) {
-    const result: Record<string, unknown> = {
-      errors,
-      files: manifest.files,
-      ok: errors.length === 0,
-      restored,
-      timestamp: manifest.timestamp,
-      total: manifest.files.length,
-    };
-    if (removedCount > 0) {
-      result.removed = removedCount;
-    }
-    console.log(JSON.stringify(result));
-    if (errors.length > 0) {
-      process.exitCode = 1;
-    }
-    return;
-  }
+function printUndoResult(
+  errors: Array<string>,
+  restored: number,
+  total: number
+): void {
   console.log('');
   if (errors.length > 0) {
     logError(`${errors.length} error(s):`);
     for (const error of errors) {
       logError(`  - ${error}`);
     }
-    process.exitCode = 1;
   }
-  logSuccess(`Restored ${restored}/${manifest.files.length} files`);
+  logSuccess(`Restored ${restored}/${total} files`);
 }
 
 /**
@@ -154,25 +119,29 @@ export function undoProgram(
     if (!runtime) {
       return;
     }
-    const cwd = runtime.cwd;
-    const jsonMode = runtime.format === 'json';
-    const quiet = runtime.quiet;
-    const manifest = yield* Effect.promise(() =>
-      loadAndValidateManifest(cwd, jsonMode, quiet)
-    );
-    if (!manifest) {
+    const { cwd, format, quiet } = runtime;
+    const manifest = yield* Effect.promise(() => loadManifest(cwd, quiet));
+    if (!manifest?.files.length) {
+      reportFailure(format, { error: 'No previous run found' }, () => {
+        logError('No previous run found. Nothing to undo.');
+        logInfo('Run `xtarterize init` or `xtarterize add` first.');
+      });
       return;
     }
-    displayManifestPreview(manifest, jsonMode);
+    if (format === 'terminal') {
+      printManifest(manifest);
+    }
     const proceed = yield* promptRestoreConfirm(manifest, quiet);
     if (!proceed) {
-      logInfo('Cancelled');
+      reportCancelled(format);
       return;
     }
-    const { restored, removedCount, errors } = yield* Effect.promise(() =>
+    const result = yield* Effect.promise(() =>
       restoreManifestFiles(cwd, manifest, quiet)
     );
-    reportUndoResult({ errors, jsonMode, manifest, removedCount, restored });
+    reportResult(format, undoPayload(manifest, result), () =>
+      printUndoResult(result.errors, result.restored, manifest.files.length)
+    );
   });
 }
 

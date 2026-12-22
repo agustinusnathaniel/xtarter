@@ -10,6 +10,13 @@
     {
       "path": "./scripts/effect-boundaries.grit",
       "includes": ["**/packages/*/src/**/*.{ts,mts,cts}"]
+    },
+    {
+      "path": "./scripts/json-output.grit",
+      "includes": [
+        "**/apps/xtarterize/src/**/*.ts",
+        "!**/apps/xtarterize/src/ui/output.ts"
+      ]
     }
   ],
   "files": {

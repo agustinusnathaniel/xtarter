@@ -6,9 +6,9 @@ import { cliCommand } from '@/commands/command.js';
 import type { CliServices } from '@/runtime.js';
 import type { CommandSession } from '@/session.js';
 import { openSession } from '@/session.js';
-import { formatQueryResult } from '@/ui/json-formatter.js';
+import { queryPayload } from '@/ui/json-payloads.js';
+import { reportFailure, reportResult } from '@/ui/output.js';
 import { displayQueryResults } from '@/ui/query-display.js';
-import { reportCommandFailure } from '@/ui/reporter.js';
 import { cwdArg, formatArg, jsonArg } from '@/utils/args.js';
 import { parseThreshold } from '@/utils/threshold.js';
 
@@ -68,11 +68,9 @@ export const queryCommand = cliCommand({
       if (!session) {
         return;
       }
-      const jsonMode = session.runtime.format === 'json';
+      const { format } = session.runtime;
       const fail = (error: string, terminal = error) =>
-        reportCommandFailure(jsonMode, { error }, () =>
-          console.error(terminal)
-        );
+        reportFailure(format, { error }, () => console.error(terminal));
 
       const { query } = args;
       if (!query) {
@@ -102,11 +100,13 @@ export const queryCommand = cliCommand({
         results.map((result) => result.task)
       );
 
-      if (jsonMode) {
-        console.log(formatQueryResult({ query, results, statuses }));
-        return;
-      }
-      if (results.length === 0) {
+      const payload = queryPayload({ query, results, statuses });
+      reportResult(format, payload, () => {
+        if (results.length > 0) {
+          const { packageManager } = session.profile;
+          displayQueryResults({ packageManager, query, results, statuses });
+          return;
+        }
         const onlyCommonWords =
           tokenize(query).tokens.length === 0 && query.trim().length > 0;
         console.log(
@@ -114,9 +114,6 @@ export const queryCommand = cliCommand({
             ? `Your query "${query}" consists entirely of common words. Try being more specific.`
             : `No tasks matched "${query}"`
         );
-        return;
-      }
-      const { packageManager } = session.profile;
-      displayQueryResults({ packageManager, query, results, statuses });
+      });
     }),
 });

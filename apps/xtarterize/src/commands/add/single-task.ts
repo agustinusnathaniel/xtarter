@@ -7,6 +7,7 @@ import type { CliError, CliServices } from '@/runtime.js';
 import type { CommandSession } from '@/session.js';
 import { displayDiffs } from '@/ui/diff-display.js';
 import { mergeFileDiffs } from '@/ui/merge-file-diffs.js';
+import { reportCancelled } from '@/ui/output.js';
 import { Prompter } from '@/ui/prompter.js';
 import { refineTaskChoices } from '@/ui/task-choices.js';
 
@@ -23,7 +24,7 @@ function confirmTask(
       profile
     );
     if (refined === null) {
-      session.reportIdle('cancelled', 'Cancelled');
+      reportCancelled(session.runtime.format);
       return null;
     }
     const [task] = refined;
@@ -37,7 +38,7 @@ function confirmTask(
     const prompter = yield* Prompter;
     const proceed = yield* prompter.confirm({ message: 'Apply this change?' });
     if (proceed === null) {
-      session.reportIdle('cancelled', 'Cancelled');
+      reportCancelled(session.runtime.format);
     }
     return proceed ? task : null;
   });

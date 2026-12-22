@@ -16,8 +16,9 @@ The CLI had four apply and report paths, two flag resolvers, and repeated gitign
 
 A command session owns open, plan, execute, and report. Commands declare their selection policy, prompts, and output shape; the session runs the lifecycle as an Effect program (ADR 036).
 
-- One outcome carries counts, errors, statuses, diffs, and timing, and one reporter renders it for the terminal or as JSON. The entry point sets the exit code from it.
-- Prompts are injected: an interactive adapter in production, a scripted one in tests. Cancellation is an outcome, not a thrown exit.
+- One outcome carries counts, errors, statuses, diffs, and timing, and one reporter renders it for the terminal or as JSON.
+- One output module writes the JSON for every command run, and a lint rule keeps it the only one in the app. The shared invocation guard, which rejects unknown commands and flags before a run starts, writes its own. Each run prints one line that always carries success and errors, and a result that is not successful fails the process. Child processes write to stderr.
+- Prompts are injected: an interactive adapter in production, a scripted one in tests. Cancellation is reported, not a thrown exit.
 - Opening a session ensures the project's `.gitignore` has the root-anchored `.xtarterize/` entry, then runs preflight once. The gitignore write is idempotent and best-effort: a failure never blocks the command. Doctor opts out of fail-fast preflight.
 - Each `add` operation plans and executes once under one run manifest, so `undo` restores the whole operation (ADR 022).
 

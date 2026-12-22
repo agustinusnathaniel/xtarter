@@ -14,6 +14,10 @@ export interface ProcessRunOptions {
   cwd?: string;
   /** Extra variables merged over the parent environment. */
   env?: Readonly<Record<string, string>>;
+  /**
+   * `inherit` shows the child's output to the user, all of it on stderr,
+   * because stdout carries only this command's own result (`--json`).
+   */
   stdio?: 'pipe' | 'inherit';
   timeout?: Duration.Input;
 }
@@ -34,7 +38,7 @@ function runCommand(
         nodeOptions: {
           cwd: options?.cwd,
           env: options?.env,
-          stdio: options?.stdio,
+          stdio: options?.stdio === 'inherit' ? ['inherit', 2, 2] : 'pipe',
         },
         signal,
       }).then((result) => ({

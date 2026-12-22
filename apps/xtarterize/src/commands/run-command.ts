@@ -21,6 +21,7 @@ import { Effect } from 'effect';
 import type { CliError, CliServices } from '@/runtime.js';
 import type { CommandSession } from '@/session.js';
 import { openSession } from '@/session.js';
+import { reportCancelled } from '@/ui/output.js';
 import { displayPlan } from '@/ui/plan-display.js';
 import { Prompter } from '@/ui/prompter.js';
 import { selectTasks } from '@/ui/select-menu.js';
@@ -156,7 +157,7 @@ function promptAndApply(
       );
     }
     if (refined === null) {
-      session.reportIdle('cancelled', 'Cancelled');
+      reportCancelled(session.runtime.format);
       return;
     }
     if (refined.length === 0) {

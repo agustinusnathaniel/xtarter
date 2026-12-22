@@ -4,6 +4,8 @@ import type { Effect } from 'effect';
 
 import type { CliError, CliServices } from '@/runtime.js';
 import { runCliProgram } from '@/runtime.js';
+import type { RuntimeArgs } from '@/utils/runtime.js';
+import { resolveFormat } from '@/utils/runtime.js';
 
 interface CliCommandOptions<T extends ArgsDef> {
   args: T;
@@ -25,9 +27,8 @@ export function cliCommand<const T extends ArgsDef>(
     args,
     meta: { description, name },
     run: async ({ args: parsed }) => {
-      const { format, json } = parsed as { format?: unknown; json?: unknown };
       await runCliProgram(program(parsed), {
-        jsonMode: format === 'json' || json === true,
+        format: resolveFormat(parsed as RuntimeArgs),
       });
     },
   });

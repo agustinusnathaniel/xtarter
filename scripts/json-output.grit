@@ -1,0 +1,3 @@
+`JSON.stringify($...)` as $call where {
+  register_diagnostic(span=$call, message="Only apps/xtarterize/src/ui/output.ts writes JSON (ADR 030), so --json always prints one line with `ok` and `errors`. Report through reportResult, reportFailure, or reportCancelled instead.")
+}

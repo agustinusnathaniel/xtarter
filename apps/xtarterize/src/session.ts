@@ -29,20 +29,16 @@ import { getAllTasks } from '@xtarterize/tasks';
 import { Effect } from 'effect';
 
 import { mergeFileDiffs } from '@/ui/merge-file-diffs.js';
-import {
-  reportCommandFailure,
-  reportPreflightFailure,
-  reportSessionOutcome,
-} from '@/ui/reporter.js';
+import { reportFailure } from '@/ui/output.js';
+import { reportPreflightFailure, reportSessionOutcome } from '@/ui/reporter.js';
 import type { RuntimeArgs, RuntimeContext } from '@/utils/runtime.js';
 import {
+  resolveFormat,
   resolveRuntimeContext,
   validateFormat,
-  wantsJsonMode,
 } from '@/utils/runtime.js';
 
-export type SessionOutcomeKind =
-  'apply' | 'blocked' | 'cancelled' | 'dry-run' | 'empty';
+export type SessionOutcomeKind = 'apply' | 'blocked' | 'dry-run' | 'empty';
 
 /** Status values a single-task outcome can expose in the JSON payload. */
 export type SessionTaskOutcome = TaskStatus | 'not-applicable';
@@ -198,17 +194,14 @@ export class CommandSession {
     });
   }
 
-  /** Report an outcome and fail the process when it reports errors. */
+  /** Report an outcome; one that is not `ok` fails the process. */
   reportOutcome(outcome: SessionOutcome): void {
     reportSessionOutcome(outcome, this.runtime);
-    if (!outcome.ok) {
-      process.exitCode = 1;
-    }
   }
 
   /** Report a run that wrote nothing. Only `blocked` fails the process. */
   reportIdle(
-    kind: 'blocked' | 'cancelled' | 'empty',
+    kind: 'blocked' | 'empty',
     message: string,
     details: SessionIdleDetails = {}
   ): void {
@@ -259,17 +252,13 @@ export function openRuntime(
   options: Pick<SessionOpenOptions, 'allowInvalidProject'> = {}
 ): Effect.Effect<RuntimeContext | null, TaskError, ProcessRunner> {
   return Effect.gen(function* () {
-    const validated = validateFormat(args.format);
-    if ('error' in validated) {
-      yield* Effect.sync(() => {
-        reportCommandFailure(
-          wantsJsonMode(args),
-          { error: validated.error },
-          () => {
-            console.error(validated.error);
-          }
-        );
-      });
+    const error = validateFormat(args.format);
+    if (error !== null) {
+      yield* Effect.sync(() =>
+        reportFailure(resolveFormat(args), { error }, () =>
+          console.error(error)
+        )
+      );
       return null;
     }
     const runtime = resolveRuntimeContext(args);
@@ -280,10 +269,9 @@ export function openRuntime(
       runPreflight(runtime.cwd)
     );
     if (!(preflight.valid || options.allowInvalidProject)) {
-      yield* Effect.sync(() => {
-        reportPreflightFailure(preflight.errors, runtime.format);
-        process.exitCode = 1;
-      });
+      yield* Effect.sync(() =>
+        reportPreflightFailure(preflight.errors, runtime.format)
+      );
       return null;
     }
     return runtime;
