@@ -27,13 +27,30 @@ const CANDIDATES = [{ script: 'prepare', value: 'husky' }];
 // Husky and Vite+ both put `node_modules/.bin` on the PATH of a hook.
 const COMMIT_MSG_HOOK = 'commitlint --edit "$1"\n';
 
-/** Hooks earlier versions wrote, which ran tools the project did not have. */
-function brokenHooks(pm: PackageManagerName): Array<string> {
-  return [
+const NO_LINT_STAGED = '# no-op: lint-staged is not installed\nexit 0\n';
+const NO_WIZARD = '# no-op: no commit wizard detected\nexit 0\n';
+
+const PACKAGE_MANAGERS: Array<PackageManagerName> = [
+  'npm',
+  'pnpm',
+  'yarn',
+  'bun',
+];
+
+/**
+ * Hooks xtarterize wrote itself and may replace: placeholders for a tool that
+ * was missing, and what earlier versions wrote, which ran tools the project
+ * did not have. The project may have changed package manager since.
+ */
+const REPLACEABLE_HOOKS = new Set([
+  NO_LINT_STAGED,
+  NO_WIZARD,
+  ...PACKAGE_MANAGERS.flatMap((pm) => [
     `${dlxCommand(pm, 'commitlint', { short: true })} --edit $1\n`,
+    `${dlxCommand(pm, 'biome', { short: true })} check --write\n`,
     `exec < /dev/tty && ${runScriptCommand(pm, 'cz')} --hook || true\n`,
-  ];
-}
+  ]),
+]);
 
 function preCommitHook(
   pkg: PackageJson | null,
@@ -45,7 +62,7 @@ function preCommitHook(
   const pm = profile.packageManager;
   return hasInstalledDependency(pkg, 'lint-staged')
     ? `${dlxCommand(pm, 'lint-staged', { short: true })}\n`
-    : '# no-op: lint-staged is not installed\nexit 0\n';
+    : NO_LINT_STAGED;
 }
 
 function prePushHook(profile: ProjectProfile): string {
@@ -64,7 +81,7 @@ function prepareCommitMsgHook(pkg: PackageJson | null): string {
     ? 'czg'
     : hasInstalledDependency(pkg, 'commitizen') && 'cz';
   if (!wizard) {
-    return '# no-op: no commit wizard detected\nexit 0\n';
+    return NO_WIZARD;
   }
   return `# Only a plain \`git commit\` in a terminal opens the wizard. Git sets $2 when
 # there is already a message, such as from -m, a merge, or an amend.
@@ -159,10 +176,11 @@ export const gitHooksTask = defineTask({
       !(profile.vitePlus || hooksExist) &&
       missingScripts.length === CANDIDATES.length &&
       !hasInstalledDependency(pkg, 'husky');
-    const broken = brokenHooks(profile.packageManager);
-    const filePolicy: TargetPolicy = ({ before }) => {
+    const filePolicy: TargetPolicy = ({ after, before }) => {
       if (before !== null) {
-        return broken.includes(before) ? 'patch' : 'skip';
+        return before !== after && REPLACEABLE_HOOKS.has(before)
+          ? 'patch'
+          : 'skip';
       }
       return forceNew ? undefined : 'patch';
     };
