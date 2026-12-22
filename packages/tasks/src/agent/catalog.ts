@@ -10,9 +10,7 @@
 export interface SkillProfile {
   bundler: string | null;
   existing: {
-    agentsMd: boolean;
     changeset: boolean;
-    githubWorkflows: Array<string>;
     turbo: boolean;
   };
   framework: string | null;
@@ -181,16 +179,6 @@ const dataTransfer: SkillCondition = (_p, d) =>
     'dexie',
     'idb',
   ]);
-const releaseTooling: SkillCondition = (p, d) =>
-  p.existing.changeset ||
-  hasAnyDep(d, [
-    'semantic-release',
-    'release-it',
-    'release-please',
-    'commit-and-tag-version',
-    'standard-version',
-    'changelogen',
-  ]);
 
 /** Expand one condition + source + skill names into catalog entries. */
 function skillsFor(
@@ -242,7 +230,7 @@ export const SKILL_CATALOG: Array<SkillDefinition> = [
   ...inGroup('Frontend / UI', [
     skillsFor(browser, 'anthropics/skills', ['frontend-design']),
     skillsFor(browser, 'vercel-labs/agent-skills', ['web-design-guidelines']),
-    skillsFor(browser, 'ibelick/ui-skills', [
+    skillsFor(browser, 'ibelick/skills', [
       'baseline-ui',
       'fixing-accessibility',
       'fixing-metadata',
@@ -270,8 +258,8 @@ export const SKILL_CATALOG: Array<SkillDefinition> = [
   ]),
 
   ...inGroup('Vue / Nuxt', [
-    skillsFor((p) => p.framework === 'vue', 'antfu/skills', [
-      'vue',
+    skillsFor((p) => p.framework === 'vue', 'antfu/skills', ['vue']),
+    skillsFor((p) => p.framework === 'vue', 'vuejs-ai/skills', [
       'vue-best-practices',
     ]),
     skillsFor((_p, d) => hasDep(d, 'nuxt'), 'antfu/skills', ['nuxt']),
@@ -339,7 +327,7 @@ export const SKILL_CATALOG: Array<SkillDefinition> = [
       ['vite']
     ),
     skillsFor((_p, d) => hasDep(d, 'vitest'), 'antfu/skills', ['vitest']),
-    skillsFor((_p, d) => hasDep(d, 'tsdown'), 'antfu/skills', ['tsdown']),
+    skillsFor((_p, d) => hasDep(d, 'tsdown'), 'rolldown/tsdown', ['tsdown']),
     skillsFor(
       (p) => p.monorepoTool === 'turbo' || p.existing.turbo,
       'vercel/turborepo',
@@ -432,17 +420,13 @@ export const SKILL_CATALOG: Array<SkillDefinition> = [
     skillsFor((p) => p.hasGit, 'addyosmani/agent-skills', [
       'git-workflow-and-versioning',
     ]),
+    // Conditions must not wait for a file xtarterize writes, such as AGENTS.md
+    // or a workflow, or the run after `init` finds more skills to install.
     skillsFor((p) => p.hasGitHub, 'addyosmani/agent-skills', [
       'code-review-and-quality',
+      'ci-cd-and-automation',
     ]),
-    skillsFor(
-      (p) => p.existing.githubWorkflows.length > 0,
-      'addyosmani/agent-skills',
-      ['ci-cd-and-automation']
-    ),
-    skillsFor((p) => p.existing.agentsMd, 'addyosmani/agent-skills', [
-      'context-engineering',
-    ]),
+    alwaysSkills('addyosmani/agent-skills', ['context-engineering']),
   ]),
 
   // Mobile web polish is framework-agnostic, so it follows the browser runtime
@@ -482,7 +466,6 @@ export const SKILL_CATALOG: Array<SkillDefinition> = [
     ]),
   ]),
   ...inGroup('Payments & data', [
-    skillsFor(payments, 'agustinusnathaniel/skills', ['webhook-integration']),
     skillsFor(exactValues, 'agustinusnathaniel/skills', [
       'calculation-correctness',
     ]),
@@ -494,10 +477,11 @@ export const SKILL_CATALOG: Array<SkillDefinition> = [
     skillsFor((p) => p.hasGitHub, 'agustinusnathaniel/skills', [
       'github-actions-authoring',
     ]),
-    skillsFor(releaseTooling, 'agustinusnathaniel/skills', ['release-notes']),
   ]),
   ...inGroup('Expo / React Native', [
-    skillsFor(expoNative, 'agustinusnathaniel/skills', ['mobile-app-shell']),
+    skillsFor(expoNative, 'agustinusnathaniel/skills', [
+      'expo-app-foundations',
+    ]),
   ]),
 ];
 

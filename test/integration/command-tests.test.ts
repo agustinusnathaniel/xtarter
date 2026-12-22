@@ -326,12 +326,12 @@ describe('add command', () => {
           addProgram({ cwd, taskId: 'agent/skills-install' } as never)
         );
 
-        expect(runner.calls.length).toBe(1);
-        const joined = runner.calls
+        const installs = runner.calls
           .map(([command, args]) => [command, ...(args ?? [])].join(' '))
-          .join('\n');
-        expect(joined).toContain('--skill opensrc');
-        expect(joined).not.toContain('grill-me');
+          .filter((commandLine) => commandLine.includes('--skill'));
+        expect(installs).toHaveLength(1);
+        expect(installs[0]).toContain('--skill opensrc');
+        expect(installs[0]).not.toContain('grill-me');
       })
     );
   }, 60_000);

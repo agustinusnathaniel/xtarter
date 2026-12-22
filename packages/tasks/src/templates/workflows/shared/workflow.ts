@@ -60,7 +60,9 @@ export function renderSteps(steps: Array<YamlStep>, indent: number): string {
           if (typeof value === 'object') {
             const lines = [`${prefix}${key}:`];
             for (const [k, v] of Object.entries(value)) {
-              lines.push(`${' '.repeat(indent + 4)}${k}: ${v}`);
+              // Unquoted, a value such as `chore(deps): update` is invalid YAML.
+              const scalar = v.includes(': ') ? JSON.stringify(v) : v;
+              lines.push(`${' '.repeat(indent + 4)}${k}: ${scalar}`);
             }
             return lines.join('\n');
           }

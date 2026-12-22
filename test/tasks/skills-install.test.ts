@@ -298,7 +298,11 @@ describe('skillsInstallTask apply', () => {
         const profile = await detectProject(tmpDir);
         await expect(
           runWith(runner.layer, skillsInstallTask.apply(tmpDir, profile))
-        ).rejects.toThrow(/Failed to install skills from/u);
+        ).rejects.toThrow(
+          /Failed to install skills from vercel-labs\/opensrc: opensrc; /u
+        );
+        // A source that fails does not stop the ones after it.
+        expect(runner.calls.length).toBeGreaterThan(1);
       }
     );
   });
@@ -384,18 +388,15 @@ describe('skill selection by project signals', () => {
       deps: Record<string, string> = {}
     ) => getSkillsToInstall(profile, deps).map(({ skill }) => skill);
 
-    expect(names(node)).not.toContain('webhook-integration');
+    expect(names(node)).not.toContain('calculation-correctness');
     expect(names(node, { stripe: '^18.0.0' })).toEqual(
-      expect.arrayContaining(['webhook-integration', 'calculation-correctness'])
+      expect.arrayContaining(['calculation-correctness'])
     );
-    expect(names(node, { 'decimal.js': '^10.0.0' })).not.toContain(
-      'webhook-integration'
+    expect(names(node, { 'decimal.js': '^10.0.0' })).toContain(
+      'calculation-correctness'
     );
     expect(names(node, { papaparse: '^5.0.0' })).toContain(
       'bulk-import-engineering'
-    );
-    expect(names(node, { 'semantic-release': '^24.0.0' })).toContain(
-      'release-notes'
     );
     expect(names({ ...node, hasGitHub: true })).toContain(
       'github-actions-authoring'
@@ -412,7 +413,7 @@ describe('skill selection by project signals', () => {
       'client-trust-boundary'
     );
     expect(names(web, { antd: '^5.0.0' })).toContain('admin-panel-engineering');
-    expect(names(native)).toContain('mobile-app-shell');
+    expect(names(native)).toContain('expo-app-foundations');
     expect(names(web)).not.toContain('codebase-dossier');
   });
 });

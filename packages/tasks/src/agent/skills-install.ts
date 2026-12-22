@@ -30,10 +30,9 @@ export interface SkillsExecutor {
 }
 
 /**
- * Corepack shims (0.35 at least) turn a `devEngines.packageManager` that has a
- * range but no `packageManager` field, such as the `pnpm@>=11` that
- * `quality/package-engines` writes, into an "expected a semver version" error
- * before the package manager starts. A dlx run does not need the project's
+ * Corepack up to 0.35 turns a `devEngines.packageManager` that has a range but
+ * no `packageManager` field, which `quality/package-engines` can leave behind,
+ * into an "expected a semver version" error before the package manager starts. A dlx run does not need the project's
  * pinned version, so it tells Corepack to ignore the project spec. Package
  * managers started without Corepack ignore the variable.
  */
@@ -178,6 +177,9 @@ function runSkills(
       yarnBerry,
     });
     const grouped = groupBySource(missing);
+    // The skills belong to other people's repositories, so one that moved or
+    // dropped a skill must not keep the rest from being installed.
+    const failed: Array<string> = [];
     for (const [source, skillNames] of grouped) {
       const args = [
         ...executor.prefixArgs,
@@ -201,13 +203,16 @@ function runSkills(
           })
       );
       if (result.exitCode !== 0) {
-        return yield* Effect.fail(
-          new TaskError({
-            message: `Failed to install skills from ${source}: ${skillNames.join(', ')}`,
-            taskId: 'skillsInstallTask.run',
-          })
-        );
+        failed.push(`${source}: ${skillNames.join(', ')}`);
       }
+    }
+    if (failed.length > 0) {
+      return yield* Effect.fail(
+        new TaskError({
+          message: `Failed to install skills from ${failed.join('; ')}`,
+          taskId: 'skillsInstallTask.run',
+        })
+      );
     }
   });
 }
