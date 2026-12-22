@@ -1,7 +1,5 @@
 import { cancel, isCancel, spinner } from '@clack/prompts';
 
-export { isCI } from '@clack/prompts';
-
 export function abortIfCancelled<T>(
   result: T,
   message = 'Operation cancelled'

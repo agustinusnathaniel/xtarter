@@ -57,7 +57,7 @@ async function setupMinimalProject(projectDir: string): Promise<void> {
 
 function spawnInit(cwd: string, extraArgs: Array<string> = []) {
   const env = { ...process.env, NO_COLOR: '1' };
-  // Clack's isCI() forces quiet mode, which would skip the prompt entirely;
+  // CI forces quiet mode, which would skip the prompt entirely;
   // an undefined entry is omitted from the spawned environment.
   env.CI = undefined;
   const child = spawn(process.execPath, [CLI_ENTRY, 'init', ...extraArgs], {
