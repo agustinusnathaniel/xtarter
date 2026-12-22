@@ -43,9 +43,41 @@ describe('injectVitePluginIntoCode', () => {
       '\n        react(),\n        checker({ typescript: true }),\n    ],\n'
     );
   });
+});
 
+describe('injectVitePluginIntoCode plugin detection', () => {
   test('skips if plugin already present', () => {
     const code = `import { defineConfig } from 'vite'\nimport checker from 'vite-plugin-checker'\n\nexport default defineConfig({\n  plugins: [checker()],\n})\n`;
+
+    const result = injectVitePluginIntoCode(code, options);
+
+    expect(result.success).toBe(true);
+    expect(result.generatedCode).toBe(code);
+  });
+
+  test('injects plugin when checker is only mentioned in a comment', () => {
+    const code = `// checker runs type checking in CI\nimport { defineConfig } from 'vite'\n\nexport default defineConfig({\n  plugins: [],\n})\n`;
+
+    const result = injectVitePluginIntoCode(code, options);
+
+    expect(result.success).toBe(true);
+    expect(result.generatedCode).toContain("from 'vite-plugin-checker'");
+    expect(result.generatedCode).toContain('checker({ typescript: true })');
+    expect(result.generatedCode).not.toBe(code);
+  });
+
+  test('injects plugin when an identifier contains the checker name', () => {
+    const code = `import { defineConfig } from 'vite'\n\nconst typechecker = () => null\n\nexport default defineConfig({\n  plugins: [typechecker()],\n})\n`;
+
+    const result = injectVitePluginIntoCode(code, options);
+
+    expect(result.success).toBe(true);
+    expect(result.generatedCode).toContain("from 'vite-plugin-checker'");
+    expect(result.generatedCode).toContain('checker({ typescript: true })');
+  });
+
+  test('skips if the package is imported under a different local name', () => {
+    const code = `import { defineConfig } from 'vite'\nimport myChecker from 'vite-plugin-checker'\n\nexport default defineConfig({\n  plugins: [myChecker()],\n})\n`;
 
     const result = injectVitePluginIntoCode(code, options);
 

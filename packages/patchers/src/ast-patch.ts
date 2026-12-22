@@ -166,7 +166,7 @@ export function injectVitePluginIntoCode(
     const indent = detectIndent(code);
     const mod = parseModuleWithIndent(code, indent);
 
-    if (code.includes(importPath) || code.includes(importName)) {
+    if (importItems(mod).some(({ from }) => from === importPath)) {
       return { generatedCode: code, success: true };
     }
 
