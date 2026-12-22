@@ -1,4 +1,4 @@
-import { packageScriptsTask } from '@tasks/factory/package-scripts.js';
+import { packageScriptsTask } from '@tasks/scripts/package-scripts.js';
 import type { FixtureName, ProjectFileMap } from '@test/helpers/project.js';
 import {
   fixtureDir,

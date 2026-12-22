@@ -181,6 +181,7 @@ export function createOxlintTask(options: LintTaskOptions = {}): DefinedTask {
     id: 'lint/oxlint',
     keywords: ['oxlint', 'linter', 'rust', 'static analysis', 'fast'],
     label: 'Oxlint config',
+    scope: 'both',
     targets: (_cwd, profile) => [
       usesVitePlusConfig(profile) ? vitePlus : standalone,
     ],
@@ -222,11 +223,9 @@ export function createOxfmtTask(options: LintTaskOptions = {}): DefinedTask {
     id: 'lint/oxfmt',
     keywords: ['oxfmt', 'formatter', 'rust', 'format', 'style'],
     label: 'Oxfmt config',
+    scope: 'both',
     targets: (_cwd, profile) => [
       usesVitePlusConfig(profile) ? vitePlus : standalone,
     ],
   });
 }
-
-export const oxlintTask = createOxlintTask();
-export const oxfmtTask = createOxfmtTask();

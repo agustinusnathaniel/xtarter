@@ -1,8 +1,8 @@
-import type { LintTool } from '@tasks/factory/package-scripts.js';
+import type { LintTool } from '@tasks/scripts/package-scripts.js';
 import {
   lintToolScripts,
   resolveLintTool,
-} from '@tasks/factory/package-scripts.js';
+} from '@tasks/scripts/package-scripts.js';
 import { describe, expect } from 'vite-plus/test';
 
 type ResolveLintToolInput = Parameters<typeof resolveLintTool>[0];

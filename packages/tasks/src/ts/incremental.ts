@@ -11,6 +11,7 @@ export const incrementalTask = defineSingleTargetTask({
     'watch mode',
   ],
   label: 'tsconfig - incremental: true',
+  scope: 'both',
   target: {
     filepath: 'tsconfig.json',
     incoming: () => ({

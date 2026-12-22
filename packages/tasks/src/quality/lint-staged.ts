@@ -35,6 +35,7 @@ export const lintStagedTask = defineTask({
     'quality gate',
   ],
   label: 'lint-staged config',
+  scope: 'both',
   targets: async (cwd) => {
     const content = renderLintStagedConfig(await lintCmd(cwd));
     return [

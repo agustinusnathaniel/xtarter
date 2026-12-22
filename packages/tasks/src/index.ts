@@ -8,17 +8,10 @@ import { releaseWorkflowTask } from '@/ci/release.js';
 import { plopTask } from '@/codegen/plop.js';
 import { renovateTask } from '@/deps/renovate.js';
 import { vscodeTask } from '@/editor/vscode.js';
-import { packageScriptsTask } from '@/factory/package-scripts.js';
-import { biomeTask, createBiomeTask } from '@/lint/biome.js';
+import { createBiomeTask } from '@/lint/biome.js';
 import type { LintTaskOptions } from '@/lint/config-form.js';
-import {
-  createOxfmtTask,
-  createOxlintTask,
-  oxfmtTask,
-  oxlintTask,
-} from '@/lint/oxlint.js';
+import { createOxfmtTask, createOxlintTask } from '@/lint/oxlint.js';
 import { turboTask } from '@/monorepo/turbo.js';
-import { npmrcTask } from '@/npmrc.js';
 import { knipTask } from '@/quality/knip.js';
 import { lintStagedTask } from '@/quality/lint-staged.js';
 import { packageEnginesTask } from '@/quality/package-engines.js';
@@ -27,6 +20,8 @@ import { commitlintTask } from '@/release/commitlint.js';
 import { czgTask } from '@/release/czg.js';
 import { gitHooksTask } from '@/release/git-hooks.js';
 import { versionrcTask } from '@/release/versionrc.js';
+import { npmrcTask } from '@/scripts/npmrc.js';
+import { packageScriptsTask } from '@/scripts/package-scripts.js';
 import { gitignoreTsbuildinfoTask } from '@/ts/gitignore-tsbuildinfo.js';
 import { incrementalTask } from '@/ts/incremental.js';
 import { pathsTask } from '@/ts/paths.js';
@@ -35,12 +30,8 @@ import { viteCheckerTask } from '@/vite/checker.js';
 import { viteVisualizerTask } from '@/vite/visualizer.js';
 import { pnpmWorkspaceTask } from '@/workspace/pnpm-workspace.js';
 
-/** Lint and format tasks lead the registry; `--eject` swaps their form. */
-const lintTasks: Array<Task> = [biomeTask, oxlintTask, oxfmtTask];
-
-/** The built-in task registry: the single source for `getAllTasks()`. */
+/** The built-in tasks after the lint and format tasks, which lead the registry. */
 const taskRegistry: Array<Task> = [
-  ...lintTasks,
   strictTask,
   pathsTask,
   incrementalTask,
@@ -75,14 +66,12 @@ export interface TaskRegistryOptions {
 }
 
 export function getAllTasks(options: TaskRegistryOptions = {}): Array<Task> {
-  if (options.ejectLintConfigs !== true) {
-    return taskRegistry;
-  }
-  const lintOptions: LintTaskOptions = { eject: true };
+  const lintOptions: LintTaskOptions =
+    options.ejectLintConfigs === true ? { eject: true } : {};
   return [
     createBiomeTask(lintOptions),
     createOxlintTask(lintOptions),
     createOxfmtTask(lintOptions),
-    ...taskRegistry.slice(lintTasks.length),
+    ...taskRegistry,
   ];
 }
