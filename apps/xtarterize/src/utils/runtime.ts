@@ -53,12 +53,15 @@ export function validateFormat(
 }
 
 /**
- * Whether machine-readable output was requested via either flag. Used on
- * the format-error path where the `--format` value itself is invalid, so
- * `format === 'json'` can never be true.
+ * Whether errors should be reported as JSON. An invalid `--format` value
+ * counts as JSON, because the caller was asking for something other than the
+ * terminal default. An explicit `--format terminal` does not.
  */
 export function wantsJsonMode(args: RuntimeArgs): boolean {
-  return args.json === true || args.format !== undefined;
+  return (
+    args.json === true ||
+    (args.format !== undefined && args.format !== 'terminal')
+  );
 }
 
 /**

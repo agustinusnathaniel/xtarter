@@ -150,6 +150,36 @@ describe('format validation cli', () => {
       }
     });
   });
+});
+
+describe('init threshold errors follow --format', () => {
+  test('init --compose x --threshold abc --format terminal reports human text', async () => {
+    await withProject(PROJECT_FILES, async ({ cwd }) => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        const { logs } = await captureConsole(async () => {
+          await initCommand.run?.({
+            args: {
+              compose: 'x',
+              cwd,
+              format: 'terminal',
+              threshold: 'abc',
+            },
+          } as never);
+        });
+        expect(logs).toEqual([]);
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining('Invalid --threshold "abc"')
+        );
+        expect(process.exitCode).toBe(1);
+      } finally {
+        errorSpy.mockRestore();
+        process.exitCode = 0;
+      }
+    });
+  });
 
   test('init --compose x --threshold abc --format yaml seals to stdout JSON', async () => {
     await withProject(PROJECT_FILES, async ({ cwd }) => {
