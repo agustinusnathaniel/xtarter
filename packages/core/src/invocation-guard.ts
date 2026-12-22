@@ -24,6 +24,8 @@ interface InvocationGuardOptions {
    * belong to the entry command itself.
    */
   requireKnownSubcommand: boolean;
+  /** Optional JSON-intent resolver. When it returns true for the raw args, issues are emitted as one sealed JSON envelope on stdout (mirroring xtarterize's reporter shape) and the human lines go to stderr. When unset/false, behavior is unchanged. */
+  resolveJsonMode?: (rawArgs: Array<string>) => boolean;
   subcommands: SubcommandLoaders;
 }
 
@@ -63,8 +65,22 @@ export function createInvocationGuard(
       if (issues.length === 0) {
         return;
       }
-      for (const line of issues) {
-        console.error(line);
+      const emitHumanIssues = (): void => {
+        for (const line of issues) {
+          console.error(line);
+        }
+      };
+      if (options.resolveJsonMode?.(context.rawArgs) === true) {
+        emitHumanIssues();
+        console.log(
+          JSON.stringify({
+            error: issues.join('\n'),
+            errors: issues,
+            ok: false,
+          })
+        );
+      } else {
+        emitHumanIssues();
       }
       process.exit(1);
     },

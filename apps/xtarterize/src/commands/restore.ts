@@ -152,6 +152,7 @@ export const restoreCommand = cliCommand({
     ...reportArgs,
     filepath: {
       description: 'File to restore (e.g., tsconfig.json)',
+      required: false,
       type: 'positional',
     },
     yes: yesArg,

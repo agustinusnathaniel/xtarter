@@ -11,6 +11,7 @@ import {
   restoreBackup,
   suggestSimilar,
   validateInvocation,
+  wantsJsonOutput,
 } from '@xtarterize/core';
 import { describe, expect } from 'vite-plus/test';
 
@@ -53,6 +54,44 @@ describe('findFirstPositionalIndex', () => {
 
   test('returns -1 when no positional exists', () => {
     expect(findFirstPositionalIndex(['--json'], cliArgsDef)).toBe(-1);
+  });
+});
+
+describe('wantsJsonOutput', () => {
+  test('detects --json', () => {
+    expect(wantsJsonOutput(['check', '--bogusflag', '--json'])).toBe(true);
+  });
+
+  test('detects --json=true', () => {
+    expect(wantsJsonOutput(['check', '--json=true'])).toBe(true);
+  });
+
+  test('detects --format json', () => {
+    expect(wantsJsonOutput(['check', '--format', 'json'])).toBe(true);
+  });
+
+  test('detects --format=json', () => {
+    expect(wantsJsonOutput(['check', '--format=json'])).toBe(true);
+  });
+
+  test('stops at the -- terminator', () => {
+    expect(wantsJsonOutput(['check', '--', '--json'])).toBe(false);
+  });
+
+  test('does not match --no-json', () => {
+    expect(wantsJsonOutput(['check', '--no-json'])).toBe(false);
+  });
+
+  test('does not match --format with a non-json value', () => {
+    expect(wantsJsonOutput(['check', '--format', 'yaml'])).toBe(false);
+  });
+
+  test('does not match --format without a following value', () => {
+    expect(wantsJsonOutput(['check', '--format'])).toBe(false);
+  });
+
+  test('returns false for empty args', () => {
+    expect(wantsJsonOutput([])).toBe(false);
   });
 });
 

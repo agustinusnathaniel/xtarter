@@ -2,6 +2,7 @@ import { captureConsole } from '@test/helpers/console.js';
 import type { SessionOutcome } from '@xtarterize/app/session.js';
 import {
   reportCommandFailure,
+  reportPreflightFailure,
   reportSessionOutcome,
 } from '@xtarterize/app/ui/reporter.js';
 import type { RuntimeContext } from '@xtarterize/app/utils/runtime.js';
@@ -92,6 +93,42 @@ describe('reporter cancelled JSON', () => {
     expect(parsed.cancelled).toBe(true);
     expect(parsed.message).toBe('Cancelled');
     expect(parsed.errors).toEqual([]);
+  });
+});
+
+describe('reporter preflight JSON', () => {
+  test('preflight failure keeps structured errors with code and hint', async () => {
+    // Documents the current contract (spec decision pending): unlike every
+    // other JSON envelope whose `errors` are strings, the preflight payload
+    // carries structured objects so automation can branch on `code` and
+    // surface `hint` without parsing human text. Do not flatten to strings
+    // without a spec change; test/integration/json-output/cli.test.ts pins
+    // `errors[0].code` on the same shape.
+    const { logs } = await captureConsole(() => {
+      reportPreflightFailure(
+        [
+          {
+            code: 'MISSING_PACKAGE_JSON',
+            hint: 'Run xtarterize init from the root of a JS/TS project.',
+            message: 'No package.json found',
+          },
+        ],
+        'json'
+      );
+    });
+
+    expect(logs).toHaveLength(1);
+    const parsed = JSON.parse(logs[0]) as {
+      errors: Array<{ code: string; hint?: string; message: string }>;
+      ok: boolean;
+    };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.errors).toHaveLength(1);
+    expect(parsed.errors[0]?.code).toBe('MISSING_PACKAGE_JSON');
+    expect(parsed.errors[0]?.message).toBe('No package.json found');
+    expect(parsed.errors[0]?.hint).toBe(
+      'Run xtarterize init from the root of a JS/TS project.'
+    );
   });
 });
 
