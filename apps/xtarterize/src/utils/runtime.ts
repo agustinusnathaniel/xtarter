@@ -1,6 +1,6 @@
 import { isCI } from '@xtarterize/core';
 
-import type { DisplayFormat } from '@/ui/diff-display.js';
+import type { DisplayFormat } from '@/ui/output.js';
 
 export interface RuntimeArgs {
   _?: Array<string | number>;
@@ -19,49 +19,24 @@ export interface RuntimeContext {
   quiet: boolean;
 }
 
-function resolveFormat(
-  formatArg: string | undefined,
-  jsonFlag: boolean
-): DisplayFormat {
-  if (formatArg === 'json' || jsonFlag) {
-    return 'json';
-  }
-  return 'terminal';
+/**
+ * The output format the flags ask for. An invalid `--format` counts as JSON,
+ * because the caller wanted something other than the terminal default, so
+ * `validateFormat`'s error reaches it as JSON.
+ */
+export function resolveFormat({
+  format,
+  json,
+}: Pick<RuntimeArgs, 'format' | 'json'>): DisplayFormat {
+  const terminal = format === undefined || format === 'terminal';
+  return json === true || !terminal ? 'json' : 'terminal';
 }
 
-export type FormatValidation = { error: string } | { format: DisplayFormat };
-
-/**
- * Validate the raw `--format` flag value. Anything other than `terminal`,
- * `json`, or absent is rejected so typos never silently fall back to
- * terminal output. JSON mode is derived separately from `--json`, so this
- * only checks the flag itself.
- */
-export function validateFormat(
-  formatArg: string | undefined
-): FormatValidation {
-  if (
-    formatArg === undefined ||
-    formatArg === 'terminal' ||
-    formatArg === 'json'
-  ) {
-    return { format: formatArg === 'json' ? 'json' : 'terminal' };
-  }
-  return {
-    error: `Invalid --format "${formatArg}": expected "terminal" or "json"`,
-  };
-}
-
-/**
- * Whether errors should be reported as JSON. An invalid `--format` value
- * counts as JSON, because the caller was asking for something other than the
- * terminal default. An explicit `--format terminal` does not.
- */
-export function wantsJsonMode(args: RuntimeArgs): boolean {
-  return (
-    args.json === true ||
-    (args.format !== undefined && args.format !== 'terminal')
-  );
+/** The error to report for an unknown `--format`, so typos never pass. */
+export function validateFormat(format: string | undefined): string | null {
+  return format === undefined || format === 'terminal' || format === 'json'
+    ? null
+    : `Invalid --format "${format}": expected "terminal" or "json"`;
 }
 
 /**
@@ -70,7 +45,7 @@ export function wantsJsonMode(args: RuntimeArgs): boolean {
  * `--format json`), or in CI.
  */
 export function resolveRuntimeContext(args: RuntimeArgs): RuntimeContext {
-  const format = resolveFormat(args.format, args.json === true);
+  const format = resolveFormat(args);
   const quiet = args.quiet === true || isCI() || format === 'json';
   const cwd = typeof args.cwd === 'string' ? args.cwd : process.cwd();
   return { cwd, ejectLintConfigs: args.eject === true, format, quiet };

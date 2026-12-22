@@ -7,6 +7,8 @@ import {
 } from '@xtarterize/core';
 import { Cause, Effect, Exit, Layer } from 'effect';
 
+import type { DisplayFormat } from '@/ui/output.js';
+import { reportCancelled, reportFailure } from '@/ui/output.js';
 import type { PromptError } from '@/ui/prompter.js';
 import { Prompter } from '@/ui/prompter.js';
 
@@ -40,8 +42,9 @@ export function abortCliProgram(): void {
  */
 export async function runCliProgram<A, E>(
   program: Effect.Effect<A, E, CliServices>,
-  options: { jsonMode?: boolean; signal?: AbortSignal } = {}
+  options: { format?: DisplayFormat; signal?: AbortSignal } = {}
 ): Promise<A | undefined> {
+  const { format = 'terminal' } = options;
   const exit = await Effect.runPromiseExit(Effect.provide(program, AppLayer), {
     signal: options.signal ?? cliAbortController.signal,
   });
@@ -49,24 +52,16 @@ export async function runCliProgram<A, E>(
     return exit.value;
   }
   if (Cause.hasInterruptsOnly(exit.cause)) {
-    if (options.jsonMode) {
-      console.log(
-        JSON.stringify({
-          cancelled: true,
-          errors: [],
-          message: 'Cancelled',
-          ok: false,
-        })
-      );
+    // The terminal stays silent: the user just pressed Ctrl+C.
+    if (format === 'json') {
+      reportCancelled(format);
     }
     process.exitCode = 0;
     return undefined;
   }
   const detail = failureDetail(exit.cause);
+  // Logged to stderr in both formats, so JSON runs keep a readable trace.
   logError(detail);
-  if (options.jsonMode) {
-    console.log(JSON.stringify({ error: detail, errors: [detail], ok: false }));
-  }
-  process.exitCode = 1;
+  reportFailure(format, { error: detail }, () => undefined);
   return undefined;
 }

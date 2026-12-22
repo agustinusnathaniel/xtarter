@@ -4,7 +4,8 @@ import { Effect } from 'effect';
 
 import { cliCommand } from '@/commands/command.js';
 import { openRuntime } from '@/session.js';
-import { formatDoctorResult } from '@/ui/json-formatter.js';
+import { doctorPayload } from '@/ui/json-payloads.js';
+import { reportResult } from '@/ui/output.js';
 import { reportArgs } from '@/utils/args.js';
 import { diagnosticIcon } from '@/utils/display.js';
 import { printTiming } from '@/utils/timing-display.js';
@@ -35,23 +36,19 @@ export const doctorCommand = cliCommand({
         runDiagnostics(runtime.cwd, { verbose }),
         Effect.sync(() => s.stop('Diagnostics complete'))
       );
-      if (summary.fail > 0) {
-        process.exitCode = 1;
-      }
-      if (runtime.format === 'json') {
-        const checks = groups.flatMap((group) => group.checks);
-        console.log(formatDoctorResult(checks, summary));
-        return;
-      }
-      if (runtime.quiet && !verbose) {
-        console.log(formatCounts(summary));
-        return;
-      }
-      printDoctorSummary(groups, summary, performance.now() - start);
+      const diagMs = performance.now() - start;
+      const checks = groups.flatMap((group) => group.checks);
+      reportResult(runtime.format, doctorPayload(checks, summary), () => {
+        if (runtime.quiet && !verbose) {
+          console.log(formatCounts(summary));
+        } else {
+          printDoctorSummary(groups, summary, diagMs);
+        }
+      });
     }),
 });
 
-type DoctorSummary = Parameters<typeof formatDoctorResult>[1];
+type DoctorSummary = Parameters<typeof doctorPayload>[1];
 
 function formatCounts({ fail, pass, warn }: DoctorSummary): string {
   return `${pass} passed, ${warn} warnings, ${fail} failed`;

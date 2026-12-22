@@ -3,6 +3,7 @@ import path from 'node:path';
 import { captureConsole } from '@test/helpers/console.js';
 import { withTempDir } from '@test/helpers/temp.js';
 import { queryCommand } from '@xtarterize/app/commands/query.js';
+import { restoreProgram } from '@xtarterize/app/commands/restore.js';
 import { abortCliProgram, runCliProgram } from '@xtarterize/app/runtime.js';
 import { Effect } from 'effect';
 import {
@@ -15,6 +16,7 @@ import {
 } from 'vite-plus/test';
 
 const coreMocks = vi.hoisted(() => ({
+  listBackups: vi.fn(),
   logError: vi.fn(),
   resolveTasks: vi.fn(),
 }));
@@ -26,6 +28,7 @@ vi.mock('/packages/core/dist/index.mjs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xtarterize/core')>();
   return {
     ...actual,
+    listBackups: coreMocks.listBackups,
     logError: coreMocks.logError,
     resolveTasks: coreMocks.resolveTasks,
   };
@@ -93,7 +96,7 @@ describe('runCliProgram contract', () => {
     // Catches the runtime-failure hole: a command that threw under
     // --format json left stdout with no JSON object for automation to parse.
     const { logs } = await captureConsole(async () => {
-      await runCliProgram(Effect.fail(new Error('boom')), { jsonMode: true });
+      await runCliProgram(Effect.fail(new Error('boom')), { format: 'json' });
     });
 
     expect(process.exitCode).toBe(1);
@@ -114,13 +117,44 @@ describe('runCliProgram contract', () => {
   test('a succeeding program in JSON mode prints no failure payload', async () => {
     const { logs } = await captureConsole(async () => {
       await expect(
-        runCliProgram(Effect.succeed(42), { jsonMode: true })
+        runCliProgram(Effect.succeed(42), { format: 'json' })
       ).resolves.toBe(42);
     });
 
     expect(process.exitCode).toBe(0);
     expect(coreMocks.logError).not.toHaveBeenCalled();
     expect(logs).toHaveLength(0);
+  });
+});
+
+describe('restore interruption', () => {
+  test('--json prints only the cancelled line when a read finishes late', async () => {
+    // A promise keeps running after the interrupt, so reporting from inside
+    // it printed a second JSON line and changed the exit code.
+    await withTempDir('xtarterize-runtime-', async (cwd) => {
+      await setupMinimalProject(cwd);
+      const backups = Promise.withResolvers<Array<never>>();
+      coreMocks.listBackups.mockReturnValue(backups.promise);
+      const controller = new AbortController();
+
+      const { logs } = await captureConsole(async () => {
+        const running = runCliProgram(
+          restoreProgram({ cwd, filepath: 'a.json', json: true }),
+          { format: 'json', signal: controller.signal }
+        );
+        await vi.waitFor(() => {
+          expect(coreMocks.listBackups).toHaveBeenCalledTimes(1);
+        });
+        controller.abort();
+        await running;
+        backups.resolve([]);
+        await new Promise((resolve) => setImmediate(resolve));
+      });
+
+      expect(logs).toHaveLength(1);
+      expect(JSON.parse(logs[0])).toMatchObject({ cancelled: true });
+      expect(process.exitCode).toBe(0);
+    });
   });
 });
 

@@ -7,6 +7,7 @@ import type { CliError, CliServices } from '@/runtime.js';
 import type { CommandSession } from '@/session.js';
 import { displayDiffs } from '@/ui/diff-display.js';
 import { mergeFileDiffs } from '@/ui/merge-file-diffs.js';
+import { reportCancelled } from '@/ui/output.js';
 import { Prompter } from '@/ui/prompter.js';
 import { selectTasksGrouped } from '@/ui/select-menu.js';
 import { refineTaskChoices } from '@/ui/task-choices.js';
@@ -98,7 +99,7 @@ export function runInteractive(
 
     const picked = args.all ? null : yield* selectTasksGrouped(tasks);
     if (!(args.all || picked)) {
-      session.reportIdle('cancelled', 'Cancelled');
+      reportCancelled(session.runtime.format);
       return;
     }
     const selected = tasks.filter((entry) =>
@@ -119,7 +120,7 @@ export function runInteractive(
       ? selected.map((entry) => entry.task)
       : yield* confirmSelected(session, selected, includeConflicts);
     if (confirmed === null) {
-      session.reportIdle('cancelled', 'Cancelled');
+      reportCancelled(session.runtime.format);
       return;
     }
     if (confirmed.length === 0) {

@@ -3,30 +3,11 @@ import { actionTag, formatDiffHeader, pc } from '@xtarterize/core';
 
 import { createCliTable } from '@/ui/table-chars.js';
 
-export type DisplayFormat = 'terminal' | 'json';
-
-export function displayDiffs(
-  diffs: Array<FileDiff>,
-  format: DisplayFormat = 'terminal',
-  errors: Array<string> = []
-): void {
-  // JSON mode always emits a machine-readable payload - including the
-  // empty-diffs case - so consumers can always parse stdout. Terminal
-  // mode has nothing to render when diffs are empty.
-  if (format === 'json') {
-    console.log(JSON.stringify(buildJsonOutput(diffs, errors)));
-    return;
-  }
-
+export function displayDiffs(diffs: Array<FileDiff>): void {
   if (diffs.length === 0) {
     return;
   }
-
-  displayTerminalDiffs(diffs);
-}
-
-function displayTerminalDiffs(diffs: Array<FileDiff>): void {
-  const totalStats = computeTotalStats(diffs);
+  const totalStats = sumDiffStats(diffs);
 
   const table = createCliTable('Action', 'File', 'Changes');
 
@@ -88,46 +69,7 @@ function renderHunkDiff(hunks: Array<DiffHunk>): void {
   }
 }
 
-function buildJsonOutput(
-  diffs: Array<FileDiff>,
-  errors: Array<string>
-): JsonOutput {
-  const totalStats = computeTotalStats(diffs);
-
-  return {
-    errors,
-    files: diffs.map((diff) => ({
-      action: diff.before === null ? 'create' : 'modify',
-      after: diff.after,
-      before: diff.before ?? undefined,
-      filepath: diff.filepath,
-      hunks: diff.hunks,
-      semantic: diff.semantic,
-      stats: diff.stats,
-    })),
-    ok: diffs.length === 0 && errors.length === 0,
-    summary: {
-      total: diffs.length,
-      failures: errors.length || undefined,
-      stats: totalStats,
-    },
-  };
-}
-
-interface JsonOutput {
-  errors: Array<string>;
-  files: Array<
-    Omit<FileDiff, 'before'> & { action: 'create' | 'modify'; before?: string }
-  >;
-  ok: boolean;
-  summary: {
-    total: number;
-    failures?: number;
-    stats?: FileDiff['stats'];
-  };
-}
-
-function computeTotalStats(
+export function sumDiffStats(
   diffs: Array<FileDiff>
 ): { added: number; removed: number } | undefined {
   let totalAdded = 0;

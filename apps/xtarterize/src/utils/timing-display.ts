@@ -8,17 +8,6 @@ function formatMs(ms: number, precision = 1): string {
   return `${(ms / 1000).toFixed(precision)}s`;
 }
 
-export function formatTimingJson(
-  resolve: ResolveTiming,
-  apply?: ApplyTiming
-): Record<string, unknown> {
-  return {
-    ...resolve,
-    applyMs: apply?.applyMs,
-    tasks: apply?.tasks.length ? apply.tasks : undefined,
-  };
-}
-
 export function printTiming(
   resolve: ResolveTiming,
   apply?: ApplyTiming,

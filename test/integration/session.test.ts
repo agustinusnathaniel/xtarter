@@ -12,10 +12,8 @@ import { run, runCli } from '@test/helpers/run.js';
 import { addProgram } from '@xtarterize/app/commands/add/index.js';
 import { resolveActionableTasks } from '@xtarterize/app/commands/run-command.js';
 import { openSession } from '@xtarterize/app/session.js';
-import {
-  formatCheckResult,
-  formatListResult,
-} from '@xtarterize/app/ui/json-formatter.js';
+import { checkPayload, listPayload } from '@xtarterize/app/ui/json-payloads.js';
+import { reportCancelled } from '@xtarterize/app/ui/output.js';
 import { reportSessionOutcome } from '@xtarterize/app/ui/reporter.js';
 import { buildGroupedOptions } from '@xtarterize/app/ui/select-menu.js';
 import { defaultSelectedIds } from '@xtarterize/app/utils/display.js';
@@ -68,6 +66,12 @@ vi.mock('@xtarterize/app/ui/reporter.js', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@xtarterize/app/ui/reporter.js')>();
   return { ...actual, reportSessionOutcome: vi.fn() };
+});
+
+vi.mock('@xtarterize/app/ui/output.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@xtarterize/app/ui/output.js')>();
+  return { ...actual, reportCancelled: vi.fn(actual.reportCancelled) };
 });
 
 // Task discovery mock: defaults to real tasks; individual tests override once.
@@ -172,7 +176,7 @@ describe('command session', () => {
 });
 
 describe('command session', () => {
-  test('reports cancellation as an outcome with no writes', async () => {
+  test('cancelling a prompt reports no result and writes nothing', async () => {
     await withProject(PROJECT_FILES, async ({ cwd }) => {
       const previousCi = process.env.CI;
       setCi('false');
@@ -180,10 +184,8 @@ describe('command session', () => {
       try {
         await runCli(addProgram({ cwd }), prompter);
 
-        const outcomes = recordedOutcomes();
-        expect(outcomes).toHaveLength(1);
-        expect(outcomes[0]?.kind).toBe('cancelled');
-        expect(outcomes[0]?.ok).toBe(true);
+        expect(reportCancelled).toHaveBeenCalledTimes(1);
+        expect(recordedOutcomes()).toEqual([]);
         expect(coreMocks.executePlan).not.toHaveBeenCalled();
         expect(await readRunManifest(cwd)).toBeNull();
         await expect(
@@ -252,15 +254,13 @@ describe('failed resolution display', () => {
 
   test('list and check JSON keep conflict status with additive checkError', () => {
     const profile = makeProfile();
-    for (const json of [
-      formatListResult({ profile, tasks: [boom] }),
-      formatCheckResult({ diagnostics: [], tasks: [boom] }),
+    for (const payload of [
+      listPayload({ profile, tasks: [boom] }),
+      checkPayload({ diagnostics: [], tasks: [boom] }),
     ]) {
-      expect(JSON.parse(json).tasks[0]).toMatchObject({
-        checkError: 'check boom',
-        id: 'mock/boom',
-        status: 'conflict',
-      });
+      expect(payload.tasks).toMatchObject([
+        { checkError: 'check boom', id: 'mock/boom', status: 'conflict' },
+      ]);
     }
   });
 });

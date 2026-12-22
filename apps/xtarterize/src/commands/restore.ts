@@ -1,9 +1,9 @@
 import type { Backup } from '@xtarterize/core';
 import {
   createSpinner,
+  describeCause,
   listBackups,
   logError,
-  logInfo,
   logSuccess,
   restoreBackup,
   toBackupError,
@@ -13,9 +13,10 @@ import { Effect } from 'effect';
 import { cliCommand } from '@/commands/command.js';
 import type { CliError, CliServices } from '@/runtime.js';
 import { openRuntime } from '@/session.js';
+import { restorePayload } from '@/ui/json-payloads.js';
+import { reportCancelled, reportFailure, reportResult } from '@/ui/output.js';
 import type { PromptError } from '@/ui/prompter.js';
 import { Prompter } from '@/ui/prompter.js';
-import { reportCommandFailure } from '@/ui/reporter.js';
 import { reportArgs, yesArg } from '@/utils/args.js';
 import type { RuntimeArgs } from '@/utils/runtime.js';
 
@@ -24,33 +25,14 @@ export interface RestoreCommandArgs extends RuntimeArgs {
   yes?: boolean;
 }
 
-function validateRestoreArgs(filepath: unknown, jsonMode: boolean): boolean {
-  if (filepath) {
-    return true;
-  }
-  reportCommandFailure(jsonMode, { error: 'File path required' }, () =>
-    logError('File path required. Usage: xtarterize restore <filepath>')
-  );
-  return false;
-}
-
-async function loadAndValidateBackups(options: {
-  cwd: string;
-  filepath: string;
-  jsonMode: boolean;
-  quiet: boolean;
-}): Promise<Array<Backup> | null> {
-  const { cwd, filepath, jsonMode, quiet } = options;
+function loadBackups(
+  cwd: string,
+  filepath: string,
+  quiet: boolean
+): Promise<Array<Backup>> {
   const s = createSpinner(quiet);
   s.start('Loading backups...');
-  const backups = await listBackups(cwd, filepath).finally(() => s.stop());
-  if (backups.length > 0) {
-    return backups;
-  }
-  reportCommandFailure(jsonMode, { error: 'No backups found', filepath }, () =>
-    logError(`No backups found for ${filepath}`)
-  );
-  return null;
+  return listBackups(cwd, filepath).finally(() => s.stop());
 }
 
 function promptRestoreConfirm(
@@ -71,36 +53,6 @@ function promptRestoreConfirm(
   );
 }
 
-async function executeRestore(options: {
-  cwd: string;
-  selected: Backup;
-  filepath: string;
-  jsonMode: boolean;
-}) {
-  const { cwd, selected, filepath, jsonMode } = options;
-  try {
-    await restoreBackup(cwd, selected);
-    if (jsonMode) {
-      console.log(
-        JSON.stringify({
-          errors: [],
-          filepath,
-          ok: true,
-          restoredFrom: selected.backupPath,
-          timestamp: selected.timestamp,
-        })
-      );
-      return;
-    }
-    logSuccess(`Restored ${filepath} from backup`);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    reportCommandFailure(jsonMode, { error: message, filepath }, () =>
-      logError(`Failed to restore: ${message}`)
-    );
-  }
-}
-
 /** The `restore` command as one program: open once, prompt, restore. */
 export function restoreProgram(
   args: RestoreCommandArgs
@@ -110,39 +62,43 @@ export function restoreProgram(
     if (!runtime) {
       return;
     }
-    const cwd = runtime.cwd;
-    const filepath = args.filepath;
-    const jsonMode = runtime.format === 'json';
-    const quiet = runtime.quiet;
-    const yes = args.yes === true || jsonMode;
-    if (!validateRestoreArgs(filepath, jsonMode)) {
+    const { cwd, format, quiet } = runtime;
+    const { filepath } = args;
+    if (!filepath) {
+      reportFailure(format, { error: 'File path required' }, () =>
+        logError('File path required. Usage: xtarterize restore <filepath>')
+      );
       return;
     }
     const backups = yield* Effect.tryPromise({
-      catch: (cause) => toBackupError(cause, filepath as string),
-      try: () =>
-        loadAndValidateBackups({
-          cwd,
-          filepath: filepath as string,
-          jsonMode,
-          quiet,
-        }),
+      catch: (cause) => toBackupError(cause, filepath),
+      try: () => loadBackups(cwd, filepath, quiet),
     });
-    if (!backups) {
+    if (backups.length === 0) {
+      reportFailure(format, { error: 'No backups found', filepath }, () =>
+        logError(`No backups found for ${filepath}`)
+      );
       return;
     }
-    const selected = yield* promptRestoreConfirm(backups, yes);
+    const selected = yield* promptRestoreConfirm(
+      backups,
+      args.yes === true || format === 'json'
+    );
     if (selected === null) {
-      logInfo('Cancelled');
+      reportCancelled(format);
       return;
     }
-    yield* Effect.promise(() =>
-      executeRestore({
-        cwd,
-        filepath: filepath as string,
-        jsonMode,
-        selected,
-      })
+    const error = yield* Effect.promise(() =>
+      restoreBackup(cwd, selected).then(() => null, describeCause)
+    );
+    if (error !== null) {
+      reportFailure(format, { error, filepath }, () =>
+        logError(`Failed to restore: ${error}`)
+      );
+      return;
+    }
+    reportResult(format, restorePayload(filepath, selected), () =>
+      logSuccess(`Restored ${filepath} from backup`)
     );
   });
 }

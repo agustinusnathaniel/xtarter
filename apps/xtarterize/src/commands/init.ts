@@ -6,10 +6,10 @@ import { cliCommand } from '@/commands/command.js';
 import type { RunCommandArgs } from '@/commands/run-command.js';
 import { runCommand } from '@/commands/run-command.js';
 import type { CliError, CliServices } from '@/runtime.js';
-import { reportCommandFailure } from '@/ui/reporter.js';
+import { reportFailure } from '@/ui/output.js';
 import { sharedRunArgs } from '@/utils/args.js';
 import type { RuntimeContext } from '@/utils/runtime.js';
-import { wantsJsonMode } from '@/utils/runtime.js';
+import { resolveFormat } from '@/utils/runtime.js';
 import { parseThreshold } from '@/utils/threshold.js';
 
 export type InitCommandArgs = RunCommandArgs & {
@@ -57,9 +57,7 @@ export function initProgram(
     const minScore = parseThreshold(compose ? args.threshold : undefined);
     if (typeof minScore === 'object') {
       const { error } = minScore;
-      reportCommandFailure(wantsJsonMode(args), { error }, () =>
-        console.error(error)
-      );
+      reportFailure(resolveFormat(args), { error }, () => console.error(error));
       return;
     }
     yield* runCommand(args, {

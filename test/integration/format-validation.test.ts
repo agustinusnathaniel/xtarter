@@ -6,7 +6,7 @@ import { initCommand } from '@xtarterize/app/commands/init.js';
 import { listCommand } from '@xtarterize/app/commands/list.js';
 import { openRuntime } from '@xtarterize/app/session.js';
 import {
-  resolveRuntimeContext,
+  resolveFormat,
   validateFormat,
 } from '@xtarterize/app/utils/runtime.js';
 import { describe, expect, test, vi } from 'vite-plus/test';
@@ -24,21 +24,19 @@ const PROJECT_FILES: ProjectFileMap = {
 const FORMAT_ERROR = 'Invalid --format "yaml": expected "terminal" or "json"';
 
 describe('format validation', () => {
-  test('valid values keep exact current behavior', () => {
-    expect(validateFormat(undefined)).toEqual({ format: 'terminal' });
-    expect(validateFormat('terminal')).toEqual({ format: 'terminal' });
-    expect(validateFormat('json')).toEqual({ format: 'json' });
-    expect(resolveRuntimeContext({ format: 'json' }).format).toBe('json');
+  test('known values pass and pick the format', () => {
+    for (const format of [undefined, 'terminal', 'json']) {
+      expect(validateFormat(format)).toBeNull();
+      expect(resolveFormat({ format })).toBe(format ?? 'terminal');
+    }
+    expect(resolveFormat({ format: 'terminal', json: true })).toBe('json');
   });
 
-  test('invalid values produce the exact error', () => {
-    expect(validateFormat('yaml')).toEqual({ error: FORMAT_ERROR });
-    expect(validateFormat('JSON')).toEqual({
-      error: 'Invalid --format "JSON": expected "terminal" or "json"',
-    });
-    expect(validateFormat('jsno')).toEqual({
-      error: 'Invalid --format "jsno": expected "terminal" or "json"',
-    });
+  test.each(['yaml', 'JSON', 'jsno'])('"%s" is reported, as JSON', (format) => {
+    expect(validateFormat(format)).toBe(
+      `Invalid --format "${format}": expected "terminal" or "json"`
+    );
+    expect(resolveFormat({ format })).toBe('json');
   });
 });
 
