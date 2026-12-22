@@ -5,7 +5,13 @@ import {
   fixtureProfile,
   withProject,
 } from '@test/helpers/project.js';
-import { diffsOf, run, statusOf } from '@test/helpers/run.js';
+import {
+  diffsOf,
+  recordingProcessRunner,
+  run,
+  runWith,
+  statusOf,
+} from '@test/helpers/run.js';
 import { describe, expect } from 'vite-plus/test';
 
 const EXPECTED_DEV_ENGINES = {
@@ -127,4 +133,33 @@ describe('packageEnginesTask', () => {
   for (const { files, name, verify } of devEnginesCases) {
     test(name, () => withProject(files, verify));
   }
+});
+
+describe('packageEnginesTask packageManager field', () => {
+  // Corepack up to 0.35 rejects a devEngines range without this field.
+  test.each([
+    ['pnpm-lock.yaml', '12.30.1', { pin: 'pnpm@12.30.1', range: '>=11' }],
+    ['yarn.lock', '4.9.2', { pin: 'yarn@4.9.2', range: '>=4.9.2' }],
+    // Older than the generated workflows can install.
+    ['pnpm-lock.yaml', '10.2.0', { pin: undefined, range: '>=11' }],
+    ['package-lock.json', '11.21.3', { pin: undefined, range: '>=10' }],
+  ])(
+    'with %s and version %s installed, writes %j',
+    async (lockfile, installed, { pin, range }) => {
+      const runner = recordingProcessRunner();
+      runner.setResult({ exitCode: 0, stderr: '', stdout: `${installed}\n` });
+      await withProject(
+        { [lockfile]: '', 'package.json': { name: 'engines-test' } },
+        async ({ cwd, profile }) => {
+          const { diffs } = await runWith(
+            runner.layer,
+            packageEnginesTask.resolve(cwd, profile)
+          );
+          const after = JSON.parse(diffs[0].after);
+          expect(after.packageManager).toBe(pin);
+          expect(after.devEngines.packageManager.version).toBe(range);
+        }
+      );
+    }
+  );
 });

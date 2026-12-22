@@ -60,10 +60,10 @@ function renderChangesetWorkflow(profile: ProjectProfile): string {
     name: 'Create Release Pull Request or Publish',
     uses: 'changesets/action@v2',
     with: {
-      'commit-message': '"chore: version packages"',
+      'commit-message': 'chore: version packages',
       // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expression syntax
       'github-token': '${{ secrets.GITHUB_TOKEN }}',
-      'pr-title': '"chore: version packages"',
+      'pr-title': 'chore: version packages',
       'publish-script': publishScript,
       'version-script': versionScript,
     },

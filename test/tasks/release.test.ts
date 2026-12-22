@@ -88,6 +88,16 @@ describe('releaseWorkflowTask', () => {
 });
 
 describe('releaseWorkflowTask', () => {
+  test('quotes the changesets commit message and title once', async () => {
+    const profile = await fixtureProfile('node-only');
+    const rendered = renderReleaseWorkflow(
+      { ...profile, existing: { ...profile.existing, changeset: true } },
+      null
+    );
+    expect(rendered).toContain('commit-message: "chore: version packages"\n');
+    expect(rendered).toContain('pr-title: "chore: version packages"\n');
+  });
+
   test('returns skip when existing workflow matches rendered template', async () => {
     await withProject(
       { 'package.json': JSON.stringify({ name: 'test-pkg', private: true }) },
