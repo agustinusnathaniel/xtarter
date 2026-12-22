@@ -76,6 +76,12 @@ describe('injectVitePluginIntoCode plugin detection', () => {
     expect(result.generatedCode).toContain('checker({ typescript: true })');
   });
 
+  test('skips if the package is loaded with a dynamic import', () => {
+    const code = `import { defineConfig } from 'vite'\n\nexport default defineConfig({\n  plugins: [import('vite-plugin-checker').then((m) => m.default())],\n})\n`;
+
+    expect(injectVitePluginIntoCode(code, options).generatedCode).toBe(code);
+  });
+
   test('skips if the package is imported under a different local name', () => {
     const code = `import { defineConfig } from 'vite'\nimport myChecker from 'vite-plugin-checker'\n\nexport default defineConfig({\n  plugins: [myChecker()],\n})\n`;
 

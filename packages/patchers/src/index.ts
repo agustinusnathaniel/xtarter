@@ -1,10 +1,12 @@
 export {
   appendConfigArrayImports,
   type ConfigArrayImport,
+} from '@/config-array.js';
+export {
   type ConfigPropertyState,
   type ConfigPropertyValue,
-  injectVitePluginIntoCode,
   inspectConfigProperty,
   setConfigProperty,
-} from '@/ast-patch.js';
+} from '@/config-property.js';
 export { mergeJson, parseJsonc, patchJson } from '@/json-merge.js';
+export { injectVitePluginIntoCode } from '@/vite-plugin.js';
