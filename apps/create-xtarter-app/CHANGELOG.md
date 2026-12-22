@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.17.4
+
+### Patch Changes
+
+- [#291](https://github.com/agustinusnathaniel/xtarter/pull/291) [`678fe02`](https://github.com/agustinusnathaniel/xtarter/commit/678fe02e6d72ef9e78697d5a8e007418e5d6b162) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `--json` printing the package manager's install output on stdout before the result, which broke scripts that parse it. Install output now goes to stderr, with and without `--json`.
+
+- [#292](https://github.com/agustinusnathaniel/xtarter/pull/292) [`cf80d2b`](https://github.com/agustinusnathaniel/xtarter/commit/cf80d2b727f42e053dae2ff60b4a743c2e9de386) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `--json` without `--yes` printing prompts on stdout and waiting for answers. It now exits `1` before creating anything and names the missing options: project name, `--template`, `--pm`, and `--clean` or `--no-clean`. Git is initialized unless you pass `--no-git`.
+
+- [#285](https://github.com/agustinusnathaniel/xtarter/pull/285) [`9c272e0`](https://github.com/agustinusnathaniel/xtarter/commit/9c272e0c2781147d74b940727b4e0fb586c05b11) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `--force` deleting an existing directory before the template download, so a wrong `--ref` or a network error left it empty or gone, including the current directory with `.`. Existing files are now replaced only after the download succeeds, and the directory itself is kept. Calling `scaffoldProject` directly on a non-empty directory now requires `force: true`.
+
+- [#295](https://github.com/agustinusnathaniel/xtarter/pull/295) [`56392c2`](https://github.com/agustinusnathaniel/xtarter/commit/56392c2f167a239c406291f41fed5f373ac6f2f6) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix prompts that get no answer, as in a Docker build or cron job, exiting `0` after doing nothing. If input ends before the answer, the command now exits `1` and says which flags skip the question. Answers piped in still work.
+
 ## 1.17.3
 
 ### Patch Changes
