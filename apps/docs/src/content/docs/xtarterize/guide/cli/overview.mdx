@@ -160,6 +160,6 @@ Search tasks by natural language query — pass the query as a quoted positional
 
 ## Backups
 
-Before modifying a file, xtarterize writes a timestamped backup under `.xtarterize/backups/` and records the run in `last-run.json`. The first run that writes files also adds `.xtarterize/` to `.gitignore`. Use `undo` to revert a whole run, or `restore <file>` for one file.
+Before modifying a file, xtarterize writes a timestamped backup under `.xtarterize/backups/` and records the run in `last-run.json`. The first run that saves backups also adds `.xtarterize/` to `.gitignore`. Use `undo` to revert a whole run, or `restore <file>` for one file.
 
 See the [conformance tasks](/xtarterize/guide/tasks/overview/) and the [configuration guide](/xtarterize/guide/config/overview/).
