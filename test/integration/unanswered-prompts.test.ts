@@ -103,6 +103,20 @@ describe('a prompt that gets no answer', () => {
     },
     30_000
   );
+
+  test('fails when only the first of two is answered', async () => {
+    await withTempDir('unanswered-', async (cwd) => {
+      const { code, output } = await run(CREATE_APP, [], {
+        cwd,
+        input: 'app\r',
+      });
+
+      expect(output).toContain('Which template would you like to use?');
+      expect(output).toContain(NO_ANSWER);
+      expect(code).toBe(1);
+      expect(await fs.readdir(cwd)).toEqual([]);
+    });
+  }, 30_000);
 });
 
 describe('a prompt answered through a pipe', () => {
