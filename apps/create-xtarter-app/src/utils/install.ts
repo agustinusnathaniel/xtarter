@@ -33,7 +33,8 @@ export async function installDependencies({
       const result = await exec(packageManager, ['install'], {
         nodeOptions: {
           cwd: projectPath,
-          stdio: 'inherit',
+          // The install output goes to stderr: stdout carries the `--json` result.
+          stdio: ['inherit', 2, 2],
         },
       });
 
