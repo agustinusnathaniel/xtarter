@@ -76,6 +76,8 @@ describe('xtarterize on a new Vite app', () => {
     // Undo does not uninstall packages or skills, or drop the line that ignores
     // its own backups, and stats.html comes from the build above.
     const kept = [
+      // The skills CLI picks its folders from the agents on the machine.
+      'agent',
       '.agents',
       '.claude',
       '.gitignore',
