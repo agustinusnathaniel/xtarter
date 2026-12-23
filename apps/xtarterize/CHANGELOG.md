@@ -1,5 +1,32 @@
 # xtarterize
 
+## 2.3.2
+
+### Patch Changes
+
+- [#298](https://github.com/agustinusnathaniel/xtarter/pull/298) [`0467f02`](https://github.com/agustinusnathaniel/xtarter/commit/0467f029079e0b8807d4bb825b77d60f5cbeb49a) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix the generated `auto-update.yml` workflow being invalid YAML, so GitHub never ran it. An unquoted commit message contained a colon. Existing copies show as a conflict: run `xtarterize sync --include-conflicts --only ci/auto-update`, or quote the `commit-message` and `title` values yourself.
+
+- [#299](https://github.com/agustinusnathaniel/xtarter/pull/299) [`08ef5c8`](https://github.com/agustinusnathaniel/xtarter/commit/08ef5c88c50bb6bc6c523e1c08865ecc50fb603c) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix Biome rejecting its own config after `init` on a new Next.js app. create-next-app pins a Biome older than the one Ultracite needs, so adding Ultracite now also updates Biome. `@types/node` is likewise updated when Vitest is added, because npm refused to install anything for such an app. If an earlier run left Biome reporting unknown keys, run `npm install -D @biomejs/biome@latest`, or the same with your package manager.
+
+- [#299](https://github.com/agustinusnathaniel/xtarter/pull/299) [`08ef5c8`](https://github.com/agustinusnathaniel/xtarter/commit/08ef5c88c50bb6bc6c523e1c08865ecc50fb603c) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `next build` and `typecheck` failing after `init` because `commitlint.config.ts` imported `@commitlint/types`, which was never installed. The Commitlint task now installs the packages its config uses, which also fixes `czg`. Run `xtarterize sync` to repair an existing project.
+
+- [#299](https://github.com/agustinusnathaniel/xtarter/pull/299) [`08ef5c8`](https://github.com/agustinusnathaniel/xtarter/commit/08ef5c88c50bb6bc6c523e1c08865ecc50fb603c) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix every commit failing after `init` in new Vite, Next.js, and ESLint projects.
+  - Oxlint projects now also get Oxfmt, which the generated scripts and pre-commit hook need. In an existing project, run `xtarterize add lint/oxfmt`.
+  - ESLint and Prettier projects no longer get a lint-staged config that runs Biome. If you have one, change `.lintstagedrc.json` to run your own tools.
+  - The commit wizard hook called a script that did not exist and stopped commits made outside a terminal. It now opens only for a plain `git commit` in a terminal. `xtarterize sync` replaces old hooks you have not edited.
+
+- [#296](https://github.com/agustinusnathaniel/xtarter/pull/296) [`ebae1d0`](https://github.com/agustinusnathaniel/xtarter/commit/ebae1d042caf001ca6e66fb46ceb356bba02d987) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `init` and `sync` breaking lint in projects that have an `.oxlintrc.json` or `.oxfmtrc.json`, such as new Vite apps. They added an `oxlint.config.ts` or `oxfmt.config.ts` beside it, and Oxlint and Oxfmt refuse to run with both. The existing file is now kept as the only config. If an earlier run left you with both, delete the one you don't want.
+
+- [#296](https://github.com/agustinusnathaniel/xtarter/pull/296) [`ebae1d0`](https://github.com/agustinusnathaniel/xtarter/commit/ebae1d042caf001ca6e66fb46ceb356bba02d987) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `ts/paths` breaking `tsc` in projects on TypeScript 7, which removed `baseUrl`. The `@/*` alias is now added without it, and an existing alias without `baseUrl` no longer shows as a conflict. If an earlier run added `"baseUrl": "."` to your `tsconfig.json`, delete that line when you move to TypeScript 7.
+
+- [#298](https://github.com/agustinusnathaniel/xtarter/pull/298) [`0467f02`](https://github.com/agustinusnathaniel/xtarter/commit/0467f029079e0b8807d4bb825b77d60f5cbeb49a) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix every `pnpm` and `yarn` command failing after `init` with "expected a semver version" on Corepack 0.35 and older, which Node 24 shipped with. `quality/package-engines` now also sets `packageManager` to the installed version when it adds `devEngines.packageManager`. If an earlier run left you with this error, add the field yourself, for example `"packageManager": "pnpm@12.30.1"`, or update Corepack.
+
+- [#298](https://github.com/agustinusnathaniel/xtarter/pull/298) [`0467f02`](https://github.com/agustinusnathaniel/xtarter/commit/0467f029079e0b8807d4bb825b77d60f5cbeb49a) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `init` exiting `1` in new React apps because agent skills it installs had moved to other repositories. `baseline-ui`, `fixing-accessibility`, `fixing-metadata`, and `fixing-motion-performance` now come from `ibelick/skills`, `vue-best-practices` from `vuejs-ai/skills`, and `tsdown` from `rolldown/tsdown`. `mobile-app-shell` is now `expo-app-foundations`, and the retired `webhook-integration` and `release-notes` are gone. When a repository no longer has a skill, the skills from the others are still installed.
+
+- [#298](https://github.com/agustinusnathaniel/xtarter/pull/298) [`0467f02`](https://github.com/agustinusnathaniel/xtarter/commit/0467f029079e0b8807d4bb825b77d60f5cbeb49a) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix `check` reporting missing agent skills right after `init`. `context-engineering` and `ci-cd-and-automation` were selected only once `AGENTS.md` or a workflow existed, which `init` itself creates. They are now installed in the same run.
+
+- [#299](https://github.com/agustinusnathaniel/xtarter/pull/299) [`08ef5c8`](https://github.com/agustinusnathaniel/xtarter/commit/08ef5c88c50bb6bc6c523e1c08865ecc50fb603c) Thanks [@agustinusnathaniel](https://github.com/agustinusnathaniel)! - Fix the first `git push` failing after `init` because the pre-push hook runs `test` and a new project has none. The generated script is now `vitest run --passWithNoTests`. An existing `test` script is left alone.
+
 ## 2.3.1
 
 ### Patch Changes
