@@ -1,6 +1,11 @@
-import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { journeyDir, sh, shOk } from '@test/helpers/e2e.js';
+import {
+  commitAll,
+  commitAsGitHubProject,
+  journeyDir,
+  sh,
+  shOk,
+} from '@test/helpers/e2e.js';
 import { afterAll, beforeAll, describe, expect, test } from 'vite-plus/test';
 
 async function createViteApp(dir: string): Promise<string> {
@@ -10,12 +15,7 @@ async function createViteApp(dir: string): Promise<string> {
     'npx --yes create-vite@latest app --template react-ts --no-interactive'
   );
   await shOk(app, 'pnpm install');
-  // A GitHub project also gets the workflow tasks.
-  await mkdir(path.join(app, '.github'));
-  await writeFile(path.join(app, '.github', 'CODEOWNERS'), '');
-  await shOk(app, 'git init --quiet');
-  await shOk(app, 'git add --all');
-  await shOk(app, 'git commit --quiet --message start');
+  await commitAsGitHubProject(app);
   return app;
 }
 
@@ -65,8 +65,9 @@ describe('xtarterize on a new Vite app', () => {
   });
 
   test('a second run changes nothing', async () => {
-    await shOk(app, 'git add --all');
-    await shOk(app, 'git commit --quiet --no-verify --message init');
+    await shOk(app, 'pnpm run prepare');
+    const { code, stderr } = await commitAll(app, 'chore: init');
+    expect(code, stderr).toBe(0);
     await shOk(app, 'xtarterize sync --yes');
     expect(await shOk(app, 'git status --short')).toBe('');
   });

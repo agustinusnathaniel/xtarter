@@ -68,7 +68,8 @@ export function hasDependency(
  * `nypm addDependency` call, reducing the number of spawned package
  * manager subprocesses.
  *
- * Skips dependencies already present in package.json.
+ * Skips dependencies already present in package.json, unless the `peerOf`
+ * package they must keep up with is being added.
  */
 export async function installDependenciesBatch(
   cwd: string,
@@ -81,7 +82,11 @@ export async function installDependenciesBatch(
 
   // Filter out already-installed deps
   const pkg = await readPackageJson(cwd);
-  const missing = deps.filter((d) => !hasDependency(pkg ?? {}, d.depName));
+  const isMissing = (name: string) => !hasDependency(pkg ?? {}, name);
+  const missing = deps.filter(
+    ({ depName, peerOf }) =>
+      isMissing(depName) || (peerOf !== undefined && isMissing(peerOf))
+  );
   if (missing.length === 0) {
     return;
   }
@@ -95,7 +100,12 @@ export async function installDependenciesBatch(
 
   const errors: Array<string> = [];
   for (const { dev, label } of groups) {
-    const names = missing.filter((d) => d.dev === dev).map((d) => d.depName);
+    // Without a tag, package managers keep the version already declared.
+    const names = missing
+      .filter((d) => d.dev === dev)
+      .map(({ depName }) =>
+        isMissing(depName) ? depName : `${depName}@latest`
+      );
     if (names.length === 0) {
       continue;
     }

@@ -15,13 +15,13 @@ const huskyFiles = {
 };
 
 const prepareCommitMsgCases: Array<
-  [name: string, dep: string, version: string]
+  [name: string, dep: string, command: string]
 > = [
-  ['prepare-commit-msg runs cz when czg is installed', 'czg', '^1.0.0'],
+  ['prepare-commit-msg runs czg when it is installed', 'czg', 'czg --hook'],
   [
     'prepare-commit-msg runs cz when commitizen is installed',
     'commitizen',
-    '^4.0.0',
+    ' cz --hook',
   ],
 ];
 
@@ -82,7 +82,67 @@ describe('gitHooksTask', () => {
       }
     );
   });
+});
 
+describe('gitHooksTask on hooks it wrote before', () => {
+  test.each([
+    [
+      'hooks an earlier version wrote for another package manager',
+      {
+        '.husky/commit-msg': 'npx commitlint --edit $1\n',
+        '.husky/prepare-commit-msg':
+          'exec < /dev/tty && npm run cz --hook || true\n',
+      },
+    ],
+    [
+      'placeholders once their tool is installed',
+      {
+        '.husky/pre-commit': '# no-op: lint-staged is not installed\nexit 0\n',
+        '.husky/prepare-commit-msg':
+          '# no-op: no commit wizard detected\nexit 0\n',
+      },
+    ],
+  ])('replaces %s, and no other hooks', async (_name, replaced) => {
+    await withProject(
+      {
+        ...huskyFiles,
+        ...replaced,
+        'package.json': {
+          devDependencies: { czg: '^1.0.0', 'lint-staged': '^17.0.0' },
+          name: 'hooks-test',
+        },
+        'pnpm-lock.yaml': '',
+      },
+      async ({ cwd, profile }) => {
+        const diffs = await diffsOf(gitHooksTask, cwd, profile);
+        const hooks = diffs
+          .map(({ filepath }) => filepath)
+          .filter((filepath) => filepath.startsWith('.husky/'));
+        expect(hooks.sort()).toEqual(Object.keys(replaced).sort());
+      }
+    );
+  });
+
+  test('keeps placeholders while their tool is missing', async () => {
+    await withProject(
+      {
+        ...huskyFiles,
+        '.husky/prepare-commit-msg':
+          '# no-op: no commit wizard detected\nexit 0\n',
+        'package.json': {
+          devDependencies: { husky: '^9.0.0' },
+          name: 'hooks-test',
+          scripts: { prepare: 'husky' },
+        },
+      },
+      async ({ cwd, profile }) => {
+        expect(await statusOf(gitHooksTask, cwd, profile)).toBe('skip');
+      }
+    );
+  });
+});
+
+describe('gitHooksTask', () => {
   test('prepare-commit-msg is no-op when czg is absent', async () => {
     await withProject(
       { 'package.json': { name: 'hooks-test', scripts: {} } },
@@ -99,12 +159,12 @@ describe('gitHooksTask', () => {
 });
 
 describe('gitHooksTask', () => {
-  for (const [name, dep, version] of prepareCommitMsgCases) {
+  for (const [name, dep, command] of prepareCommitMsgCases) {
     test(name, async () => {
       await withProject(
         {
           'package.json': {
-            devDependencies: { [dep]: version },
+            devDependencies: { [dep]: '^1.0.0' },
             name: 'hooks-test',
             scripts: {},
           },
@@ -114,9 +174,7 @@ describe('gitHooksTask', () => {
           const prepareCommitMsg = diffs.find((d) =>
             d.filepath.includes('prepare-commit-msg')
           );
-          expect(prepareCommitMsg?.after).toContain('cz');
-          expect(prepareCommitMsg?.after).toContain('--hook');
-          expect(prepareCommitMsg?.after).toContain('exec < /dev/tty');
+          expect(prepareCommitMsg?.after).toContain(command);
         }
       );
     });

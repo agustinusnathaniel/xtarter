@@ -24,9 +24,33 @@ type HookName = (typeof HOOK_NAMES)[number];
 
 const CANDIDATES = [{ script: 'prepare', value: 'husky' }];
 
-function commitMsgHook(pm: PackageManagerName): string {
-  return `${dlxCommand(pm, 'commitlint', { short: true })} --edit $1\n`;
-}
+// Husky and Vite+ both put `node_modules/.bin` on the PATH of a hook.
+const COMMIT_MSG_HOOK = 'commitlint --edit "$1"\n';
+
+const NO_LINT_STAGED = '# no-op: lint-staged is not installed\nexit 0\n';
+const NO_WIZARD = '# no-op: no commit wizard detected\nexit 0\n';
+
+const PACKAGE_MANAGERS: Array<PackageManagerName> = [
+  'npm',
+  'pnpm',
+  'yarn',
+  'bun',
+];
+
+/**
+ * Hooks xtarterize wrote itself and may replace: placeholders for a tool that
+ * was missing, and what earlier versions wrote, which ran tools the project
+ * did not have. The project may have changed package manager since.
+ */
+const REPLACEABLE_HOOKS = new Set([
+  NO_LINT_STAGED,
+  NO_WIZARD,
+  ...PACKAGE_MANAGERS.flatMap((pm) => [
+    `${dlxCommand(pm, 'commitlint', { short: true })} --edit $1\n`,
+    `${dlxCommand(pm, 'biome', { short: true })} check --write\n`,
+    `exec < /dev/tty && ${runScriptCommand(pm, 'cz')} --hook || true\n`,
+  ]),
+]);
 
 function preCommitHook(
   pkg: PackageJson | null,
@@ -38,7 +62,7 @@ function preCommitHook(
   const pm = profile.packageManager;
   return hasInstalledDependency(pkg, 'lint-staged')
     ? `${dlxCommand(pm, 'lint-staged', { short: true })}\n`
-    : `${dlxCommand(pm, 'biome', { short: true })} check --write\n`;
+    : NO_LINT_STAGED;
 }
 
 function prePushHook(profile: ProjectProfile): string {
@@ -52,18 +76,19 @@ function prePushHook(profile: ProjectProfile): string {
   return `${runScriptCommand(pm, 'test')}\n`;
 }
 
-function prepareCommitMsgHook(
-  pkg: PackageJson | null,
-  profile: ProjectProfile
-): string {
-  const hasCz =
-    hasInstalledDependency(pkg, 'czg') ||
-    hasInstalledDependency(pkg, 'commitizen');
-  if (!hasCz) {
-    return '# no-op: no commit wizard detected\nexit 0\n';
+function prepareCommitMsgHook(pkg: PackageJson | null): string {
+  const wizard = hasInstalledDependency(pkg, 'czg')
+    ? 'czg'
+    : hasInstalledDependency(pkg, 'commitizen') && 'cz';
+  if (!wizard) {
+    return NO_WIZARD;
   }
-  const pm = profile.packageManager;
-  return `exec < /dev/tty && ${runScriptCommand(pm, 'cz')} --hook || true\n`;
+  return `# Only a plain \`git commit\` in a terminal opens the wizard. Git sets $2 when
+# there is already a message, such as from -m, a merge, or an amend.
+if [ -z "$2" ] && (: < /dev/tty) 2> /dev/null; then
+  ${wizard} --hook < /dev/tty || true
+fi
+`;
 }
 
 function renderHookContents(
@@ -71,10 +96,10 @@ function renderHookContents(
   profile: ProjectProfile
 ): Record<HookName, string> {
   return {
-    'commit-msg': commitMsgHook(profile.packageManager),
+    'commit-msg': COMMIT_MSG_HOOK,
     'pre-commit': preCommitHook(pkg, profile),
     'pre-push': prePushHook(profile),
-    'prepare-commit-msg': prepareCommitMsgHook(pkg, profile),
+    'prepare-commit-msg': prepareCommitMsgHook(pkg),
   };
 }
 
@@ -116,8 +141,12 @@ export const gitHooksTask = defineTask({
     '.husky/pre-commit',
     '.husky/pre-push',
   ],
-  deps: (_diffs, { profile }) =>
-    profile.vitePlus ? [] : [{ depName: 'husky', dev: true }],
+  deps: (diffs, { profile }) => [
+    ...(profile.vitePlus ? [] : [{ depName: 'husky', dev: true }]),
+    ...(diffs.some(({ after }) => after === COMMIT_MSG_HOOK)
+      ? [{ depName: '@commitlint/cli', dev: true }]
+      : []),
+  ],
   group: 'Release',
   id: 'release/git-hooks',
   keywords: [
@@ -147,9 +176,11 @@ export const gitHooksTask = defineTask({
       !(profile.vitePlus || hooksExist) &&
       missingScripts.length === CANDIDATES.length &&
       !hasInstalledDependency(pkg, 'husky');
-    const filePolicy: TargetPolicy = ({ before }) => {
+    const filePolicy: TargetPolicy = ({ after, before }) => {
       if (before !== null) {
-        return 'skip';
+        return before !== after && REPLACEABLE_HOOKS.has(before)
+          ? 'patch'
+          : 'skip';
       }
       return forceNew ? undefined : 'patch';
     };

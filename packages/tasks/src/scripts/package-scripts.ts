@@ -186,7 +186,7 @@ function collectScriptCandidates(params: {
   const { existingScripts, pkg, profile } = params;
   const candidates: Array<ScriptEntry> = [
     ...lintToolScripts(params.lintTool, params.oxlintPlugins),
-    { script: 'test', value: 'vitest run' },
+    { script: 'test', value: 'vitest run --passWithNoTests' },
     { script: 'upgrade', value: getUpgradeCommand(profile.packageManager) },
     ...(profile.existing.changeset
       ? [
@@ -242,6 +242,9 @@ function resolvePackageScriptsDeps(
 
   if (missing.has('test')) {
     deps.push({ depName: 'vitest', dev: true });
+    if (hasInstalledDependency(pkg, '@types/node')) {
+      deps.push({ depName: '@types/node', dev: true, peerOf: 'vitest' });
+    }
   }
   if (lintTool === 'biome' && !hasBiomeDep && missing.has('biome')) {
     deps.push({ depName: '@biomejs/biome', dev: true });

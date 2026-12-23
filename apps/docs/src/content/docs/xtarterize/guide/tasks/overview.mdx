@@ -15,9 +15,9 @@ In monorepos, tasks are filtered by scope: root tasks appear only at the monorep
 
 | Task | What it does |
 | --- | --- |
-| `lint/biome` | Install Biome, Ultracite, and `@xtarter/config`; write a `biome.json` that extends `@xtarter/config` (the full rule set with `--eject`). Skipped when ESLint or Prettier is present |
+| `lint/biome` | Install Biome, Ultracite, and `@xtarter/config`, updating an older Biome when Ultracite is added; write a `biome.json` that extends `@xtarter/config` (the full rule set with `--eject`). Skipped when ESLint or Prettier is present |
 | `lint/oxlint` | Install Oxlint, Ultracite, and `@xtarter/config` when Vite+ or an existing Oxlint config is detected; write an `oxlint.config.ts` that extends `@xtarter/config` (the full rule set with `--eject`) or update an existing `oxlint.config.*`, adding newly detected layers to a managed one (a project with its own `.oxlintrc.json` keeps it, and no `oxlint.config.ts` is added, because Oxlint rejects having both). A config xtarterize creates also extends the [landmines](/config/guide/#opt-in-oxlint-layers) layer and installs `@interfere/landmines`; existing configs never gain it. In a Vite+ project without a standalone Oxlint or Oxfmt config, write the same settings as the `lint` block of `vite.config.ts` instead, where `vp lint` and `vp check` read them. Skipped when ESLint is present |
-| `lint/oxfmt` | Install Oxfmt, Ultracite, and `@xtarter/config` when Vite+ or an existing Oxfmt config is detected; write an `oxfmt.config.ts` that spreads `@xtarter/config` (the full options with `--eject`; a project with its own `.oxfmtrc.json` keeps it as the only config). In a Vite+ project without a standalone Oxlint or Oxfmt config, write the `fmt` block of `vite.config.ts` instead, where `vp fmt` and `vp check` read it. Skipped when Prettier is present |
+| `lint/oxfmt` | Install Oxfmt, Ultracite, and `@xtarter/config` when Vite+, Oxlint, or an existing Oxfmt config is detected; write an `oxfmt.config.ts` that spreads `@xtarter/config` (the full options with `--eject`; a project with its own `.oxfmtrc.json` keeps it as the only config). In a Vite+ project without a standalone Oxlint or Oxfmt config, write the `fmt` block of `vite.config.ts` instead, where `vp fmt` and `vp check` read it. Skipped when Prettier is present |
 
 ## TypeScript
 
@@ -53,7 +53,7 @@ In monorepos, tasks are filtered by scope: root tasks appear only at the monorep
 
 | Task | What it does |
 | --- | --- |
-| `release/commitlint` | Write `commitlint.config.ts`; the git hook runs commitlint via dlx |
+| `release/commitlint` | Install commitlint and write `commitlint.config.ts` |
 | `release/czg` | Install czg and add a `commit` script |
 | `release/cat-version` | Install commit-and-tag-version and write `.versionrc` |
 | `release/git-hooks` | Install husky and wire the commit-msg, prepare-commit-msg, pre-commit, and pre-push hooks |
@@ -64,7 +64,7 @@ In monorepos, tasks are filtered by scope: root tasks appear only at the monorep
 | Task | What it does |
 | --- | --- |
 | `quality/knip` | Write `knip.config.ts`; Knip is installed by `scripts/package-scripts` when it adds the `knip` script |
-| `quality/lint-staged` | Install lint-staged and write `.lintstagedrc.json` |
+| `quality/lint-staged` | Install lint-staged and write `.lintstagedrc.json`. Skipped when ESLint or Prettier is present |
 | `quality/package-engines` | Add `devEngines` to `package.json`, and pin `packageManager` for pnpm and Yarn |
 
 ## Code generation
@@ -176,8 +176,8 @@ Installs husky and wires four Git hooks:
 | Hook | Action |
 | --- | --- |
 | `commit-msg` | Run `commitlint --edit` on the commit message |
-| `prepare-commit-msg` | Run `cz --hook` when `czg` or `commitizen` is installed; otherwise a no-op |
-| `pre-commit` | Run `lint-staged`, or `biome check --write` when lint-staged is not installed |
+| `prepare-commit-msg` | Open the commit wizard for a plain `git commit` in a terminal when `czg` or `commitizen` is installed; otherwise a no-op |
+| `pre-commit` | Run `lint-staged` when it is installed; otherwise a no-op |
 | `pre-push` | Run `typecheck` and `test`, or `check:turbo` in Turborepo projects |
 
 Hooks are written to `.husky/`. In Vite+ projects they go to `.vite-hooks/` instead, and `vp staged` replaces the pre-commit hook without installing husky.

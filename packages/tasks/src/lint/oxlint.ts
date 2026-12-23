@@ -230,7 +230,8 @@ export function createOxfmtTask(options: LintTaskOptions = {}): Task {
   return defineTask({
     applicable: (profile) =>
       !(profile.existing.prettier || profile.existing.biome) &&
-      (profile.vitePlus || profile.existing.oxfmt),
+      // `ultracite fix`, which lint-staged runs, needs Oxfmt beside Oxlint.
+      (profile.vitePlus || profile.existing.oxfmt || profile.existing.oxlint),
     configTargets: configTargets(OXFMT_FILE.filepath),
     deps: lintTaskDeps(
       [
