@@ -7,15 +7,16 @@
 @import "@fontsource/monaspace-neon/400.css";
 @import "@fontsource/monaspace-neon/500.css";
 @import "@fontsource/monaspace-neon/700.css";
+@import "./font-fallbacks.css";
 
 @theme {
   /* One type family: Mona Sans for every heading and all body text, and
      Monaspace Neon, its metric-matched companion from the same foundry
      (GitHub Next), only where text is literally code, terminal, or file
      content. */
-  --font-heading: "Mona Sans Variable", system-ui, sans-serif;
-  --font-sans: "Mona Sans Variable", system-ui, sans-serif;
-  --font-mono: "Monaspace Neon", ui-monospace, monospace;
+  --font-heading: "Mona Sans Variable", "Mona Sans Fallback", system-ui, sans-serif;
+  --font-sans: "Mona Sans Variable", "Mona Sans Fallback", system-ui, sans-serif;
+  --font-mono: "Monaspace Neon", "Monaspace Neon Fallback", ui-monospace, monospace;
 
   /* Starlight palette (starlight-tailwind maps these to --sl-color-*).
      Accent: brand green; 600 is the light-mode text accent (#15803d,
@@ -127,10 +128,18 @@
     text-wrap: nowrap;
     letter-spacing: -0.03em;
     color: var(--sl-color-white);
+    min-width: 7.45rem;
   }
 
   .site-title img {
     @apply h-7;
+  }
+
+  /* One weight for selected and other tabs: bold on the selected one resizes it
+     and pushes its neighbors. Color and the underline mark the selection. The
+     terminal's tabs are monospaced, so .xt-terminal can still vary theirs. */
+  starlight-tabs .tab > [role="tab"][aria-selected] {
+    @apply font-medium;
   }
 
   .xt-section {
@@ -142,7 +151,7 @@
   }
 
   .xt-note {
-    @apply mt-5 max-w-[70ch] text-small leading-relaxed text-pretty text-muted;
+    @apply mt-5 max-w-[43em] text-small leading-relaxed text-pretty text-muted;
   }
 
   .xt-link {
@@ -184,6 +193,26 @@
   text-wrap: pretty;
 }
 
+/* A release heading and its badge are about as wide as a phone, so whether the
+   badge wrapped depended on the digits and on the font. Give it its own line,
+   with the heading's link icon beside it. */
+@media (width < 40rem) {
+  .sl-markdown-content .sl-heading-wrapper > h2:has(> .sl-badge) {
+    @apply inline-block;
+  }
+
+  .sl-markdown-content h2 > .sl-badge {
+    @apply mt-1 block w-fit;
+  }
+}
+
+/* Text widths on this site are in em, not ch: ch is the width of a zero in the
+   current font, so it changes when the web font arrives. This is Starlight's
+   50ch in Mona Sans. */
+.hero .copy > .tagline {
+  max-width: 30.7em;
+}
+
 html[data-has-hero]:not([data-has-sidebar]) {
   & main { @apply bg-paper; }
   & .content-panel { padding-inline: var(--xt-gutter); }
@@ -192,19 +221,31 @@ html[data-has-hero]:not([data-has-sidebar]) {
   }
   & .pagination-links { display: none; }
 
+  /* Site title and package links, so the search box starts in its final place. */
+  @media (width >= 68rem) {
+    & .title-wrapper { min-width: 31.65rem; }
+  }
+
   &:has(.xt-hero) {
     --sl-color-bg-nav: var(--color-mint);
     --sl-content-width: var(--container-6xl);
 
     & .content-panel { padding-top: 0; }
     & header.header { border-bottom-color: transparent; }
+  }
 
-    /* There is no mobile sidebar on landing pages to host the theme picker. */
-    @media (width < 50rem) {
-      & .right-group { display: flex; }
-      & .social-icons { display: none; }
-      & .title-wrapper { margin-right: auto; }
+  /* There is no mobile sidebar on landing pages to host the theme picker. The
+     browser can paint the header before the rest of the page arrives, so this
+     must not depend on the hero, and the picker's column (6.25rem, its width)
+     is reserved to hold the search button in place. */
+  @media (width < 50rem) {
+    & header.header > .header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto 6.25rem;
+      align-content: center;
     }
+    & .right-group { display: flex; }
+    & .social-icons { display: none; }
   }
 }
 
@@ -275,6 +316,11 @@ html[data-has-hero]:not([data-has-sidebar]) {
 
 html, body {
   overflow-x: clip;
+}
+
+/* Keep the page centered when it grows long enough to scroll while loading. */
+html {
+  scrollbar-gutter: stable;
 }
 
 :focus-visible {

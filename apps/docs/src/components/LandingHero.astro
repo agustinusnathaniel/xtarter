@@ -55,13 +55,13 @@ const product = entry.id === 'xtarterize' || entry.id === 'create-xtarter-app' |
       {entry.id === 'config' && <ConfigIllustration />}
       <h1 id="_top" data-page-title class:list={[
         'mx-auto font-bold text-inherit',
-        home ? 'text-display' : 'max-w-[18ch] text-product',
+        home ? 'text-display' : 'max-w-[12.5em] text-product',
       ]}>
         {product ? product.title : (
           <>Start conformant. <span class="block">Stay conformant.</span></>
         )}
       </h1>
-      <p class="mx-auto mt-5 max-w-[65ch] text-base leading-relaxed text-balance sm:text-lg">
+      <p class="mx-auto mt-5 max-w-[39.9em] text-base leading-relaxed text-balance sm:text-lg">
         {product?.lede ?? 'Give developers and coding agents one set of rules. xtarter brings the same linting, Git hooks, and CI checks to new and existing JavaScript and TypeScript projects.'}
       </p>
       {product && (
