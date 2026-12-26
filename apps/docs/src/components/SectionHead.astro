@@ -18,7 +18,7 @@ const { title, id, lead, layout } = Astro.props
   <h2 id={id} class:list={['xt-section-title', layout === 'story' && 'text-[clamp(2rem,4.35vw,3.5rem)]']}>{title}</h2>
   {lead && (
     <p class:list={[
-      'mt-4 max-w-[58ch] text-lg leading-relaxed text-pretty text-muted',
+      'mt-4 max-w-[35.6em] text-lg leading-relaxed text-pretty text-muted',
       layout === 'center' && 'mx-auto text-balance',
     ]}>{lead}</p>
   )}

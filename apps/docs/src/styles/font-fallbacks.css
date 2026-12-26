@@ -1,0 +1,76 @@
+/* Local stand-ins shown until the web fonts arrive, scaled so that the swap does
+   not move the page. `size-adjust` starts from the width of this site's own text
+   in the web font divided by its width in the local font, then is tuned to the
+   value that breaks the most lines in the same places across phone and desktop
+   widths. The overrides are the web font's vertical metrics divided by
+   `size-adjust`. Measure again when a font package, weight or stretch changes.
+   Liberation has the metrics of Arial and Courier New, and covers Linux. */
+
+/* Mona Sans, normal width. Medium is matched on the short tab and navigation
+   labels that use it, since those push each other sideways. */
+@font-face {
+  font-family: "Mona Sans Fallback";
+  src: local("Arial"), local("Liberation Sans");
+  font-weight: 200 499;
+  font-stretch: 100%;
+  size-adjust: 103.6%;
+  ascent-override: 105.21%;
+  descent-override: 30.89%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Mona Sans Fallback";
+  src: local("Arial"), local("Liberation Sans");
+  font-weight: 500 599;
+  font-stretch: 100%;
+  size-adjust: 109%;
+  ascent-override: 100%;
+  descent-override: 29.36%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Mona Sans Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  font-weight: 600 900;
+  font-stretch: 100%;
+  size-adjust: 101.1%;
+  ascent-override: 107.81%;
+  descent-override: 31.65%;
+  line-gap-override: 0%;
+}
+
+/* Mona Sans, expanded to --xt-heading-stretch: headings and the wordmark. */
+@font-face {
+  font-family: "Mona Sans Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  font-weight: 200 649;
+  font-stretch: 112%;
+  size-adjust: 106.8%;
+  ascent-override: 102.06%;
+  descent-override: 29.96%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Mona Sans Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  font-weight: 650 900;
+  font-stretch: 112%;
+  size-adjust: 106.9%;
+  ascent-override: 101.96%;
+  descent-override: 29.93%;
+  line-gap-override: 0%;
+}
+
+/* Monaspace Neon has one advance width for every weight. */
+@font-face {
+  font-family: "Monaspace Neon Fallback";
+  src: local("Courier New"), local("Liberation Mono");
+  font-weight: 100 900;
+  size-adjust: 103.3%;
+  ascent-override: 75.75%;
+  descent-override: 21.06%;
+  line-gap-override: 19.36%;
+}
